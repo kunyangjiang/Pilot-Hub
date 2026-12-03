@@ -8,20 +8,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;700&display=swap">
 <style>
-/* 一台观测仪器：钴蓝底、白色读数、网点示波屏；底部频率尺拖动调台，调准某个频道时信号锁定；拖动、惯性、吸附、开关机都是弹簧 */
+/* 一台观测仪器：钴蓝底、白色读数、网点示波屏。底部是一整条固定刻度，六个频道一眼看全，指针在上面走；右侧（手机在下方）一个旋钮，周围一圈频道名。拖动、惯性、吸附、开关机都是弹簧 */
 :root{--bg:#1A28B0;--bg2:#15219A;--w:#F4F5FF;--w2:rgba(244,245,255,.62);--w3:rgba(244,245,255,.22);
   --disp:"Inter Tight",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--zh:"Noto Sans SC",system-ui,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--w);font-family:var(--disp);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .app{will-change:transform}
-.app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;
+.app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:'bar bar' 'scope knob' 'tuner tuner';gap:14px;
+  --kd:128px;--rw:300px;--ky:12px;
   padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(20px,env(safe-area-inset-left,0px))}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;font:400 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.bar{grid-area:bar;display:flex;justify-content:space-between;align-items:center;gap:12px;font:400 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
 .bar .brand{display:flex;gap:12px;align-items:center}.bar .brand b{font:800 18px/1 var(--disp);letter-spacing:-.01em;text-transform:none}
 .bar .rd{color:var(--w2);text-align:right;font-variant-numeric:tabular-nums}
 .bar .rd i{font-style:normal;color:var(--w)}
-.scope{position:relative;border:1px solid var(--w3);overflow:hidden;background:var(--bg2)}
+.scope{grid-area:scope;position:relative;border:1px solid var(--w3);overflow:hidden;background:var(--bg2)}
 .scope canvas{position:absolute;inset:0;width:100%;height:100%}
 .scope .crt{position:absolute;inset:0;transform-origin:50% 50%}
 .id{position:absolute;left:clamp(16px,3vw,40px);bottom:clamp(14px,3vw,36px);pointer-events:none;transition:opacity .4s}
@@ -31,13 +32,23 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
   font:500 12px/1 var(--mono);letter-spacing:.14em;padding:12px 16px;cursor:pointer;transition:opacity .3s}
 .go[disabled]{opacity:0;pointer-events:none}
 .go:focus-visible{outline:2px solid var(--w);outline-offset:3px}
-.tuner{position:relative;height:96px;border:1px solid var(--w3);touch-action:none;cursor:grab;outline:none;user-select:none}
+.tuner{grid-area:tuner;position:relative;height:84px;border:1px solid var(--w3);touch-action:none;cursor:grab;outline:none;user-select:none}
 .tuner:active{cursor:grabbing}.tuner:focus-visible{border-color:var(--w)}
 .tuner canvas{position:absolute;inset:0;width:100%;height:100%}
-.hint{position:absolute;right:10px;top:8px;font:400 10px/1 var(--mono);letter-spacing:.14em;color:var(--w2);pointer-events:none}
+.knob{grid-area:knob;position:relative;border:1px solid var(--w3);min-height:0;overflow:hidden}
+.knob .ring{position:absolute;left:50%;top:calc(50% + var(--ky,0px));width:var(--rw);height:var(--rw);transform:translate(-50%,-50%);pointer-events:none;overflow:visible}
+.knob .cap{position:absolute;left:50%;top:calc(50% + var(--ky,0px));width:var(--kd);height:var(--kd);margin:calc(var(--kd)/-2) 0 0 calc(var(--kd)/-2);border-radius:50%;touch-action:none;cursor:grab;outline:none;
+  filter:drop-shadow(0 14px 22px rgba(6,10,70,.6)) drop-shadow(0 2px 3px rgba(6,10,70,.55))}
+.knob .cap:active{cursor:grabbing}.knob .cap:focus-visible{outline:2px solid var(--w);outline-offset:6px}
+.knob .cap svg{display:block;width:100%;height:100%;overflow:visible}
+.knob .lb{position:absolute;left:50%;top:calc(50% + var(--ky,0px));padding:6px 4px;border:0;background:none;color:var(--w2);font:500 10.5px/1 var(--mono);letter-spacing:.16em;cursor:pointer;white-space:nowrap;transition:color .25s}
+.knob .lb:hover{color:var(--w)}.knob .lb.on{color:var(--w)}
+.knob .lb:focus-visible{outline:1px solid var(--w)}
 .toast{pointer-events:none;position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.35s;font:400 12px/1 var(--mono);letter-spacing:.14em;color:var(--bg);background:var(--w);padding:13px 16px;white-space:nowrap}
 .toast.on{opacity:1}
-@media (max-width:640px){.bar .brand span{display:none}.id b{font-size:clamp(34px,11vw,52px)}.go{top:14px;bottom:auto}.hint{display:none}}
+@media (max-width:640px){.bar .brand span{display:none}.id b{font-size:clamp(34px,11vw,52px)}.go{top:14px;bottom:auto}
+  .app{gap:10px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto 168px;grid-template-areas:'bar' 'scope' 'tuner' 'knob';--kd:88px;--rw:240px;--ky:18px}.tuner{height:58px}
+  .knob .lb{font-size:9.5px;letter-spacing:.12em}}
 </style>
 </head>
 <body>
@@ -47,13 +58,15 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
     <div class="id" id="id"><b id="nm">&nbsp;</b><span id="zh">&nbsp;</span></div>
     <button class="go" id="go" disabled>进入 ↳</button></div></section>
   <div class="tuner" id="tuner" tabindex="0" role="slider" aria-label="频率尺：左右拖动或按方向键调台" aria-valuemin="0" aria-valuemax="5"><canvas id="tn" aria-hidden="true"></canvas></div>
+  <div class="knob" id="knob"><svg class="ring" id="ring" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
+    <div class="cap" id="cap" tabindex="0" role="slider" aria-label="调台旋钮：拖动旋转或按方向键" aria-valuemin="0" aria-valuemax="5"><svg viewBox="-100 -100 200 200" aria-hidden="true"><g id="rot"></g></svg></div></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script src="phys.js"></script>
 <script>
 const P=[['ArtPilot','艺术',88.2,0],['PhiloPilot','哲学',98.6,1],['PsychoPilot','心理学',108.4,2],['DataPilot','数据',118.0,3],['SignaPilot','符号',128.8,4],['MarketPilot','金融市场',139.7,6]],N=P.length;
 const Q=new URLSearchParams(location.search),still=Q.has('still'),reduce=still||matchMedia('(prefers-reduced-motion: reduce)').matches;
-const F0=80,F1=148,TOL=2.2;let f=still&&Q.has('pick')?P[+Q.get('pick')][2]:84,fv=0,drag=null,dead=false;
+const F0=83,F1=145,TOL=2.2;let f=still&&Q.has('pick')?P[+Q.get('pick')][2]:84,fv=0,drag=null,dead=false;
 const $=id=>document.getElementById(id),sc=$('sc'),tn=$('tn'),cx=sc.getContext('2d'),tx=tn.getContext('2d');
 function fit(c){const d=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,c.clientWidth*d);c.height=Math.max(1,c.clientHeight*d);return d}
 let D=1;function size(){D=fit(sc);fit(tn)}size();addEventListener('resize',size);
@@ -86,37 +99,88 @@ function drawScope(t,k,clar){const W=sc.width,H=sc.height,cell=Math.round(6*D),r
    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const qx=Math.round((px+a*cell)/cell)*cell+cell/2,qy=Math.round((py+b*cell)/cell)*cell+cell/2,dd=Math.hypot(qx-px,qy-py)/R;const v=Math.exp(-dd*dd*2)*clar;
     if(v>.05){cx.beginPath();cx.arc(qx,qy,r0*Math.sqrt(v),0,6.283);cx.fill()}}}
   cx.strokeStyle='rgba(244,245,255,.55)';cx.setLineDash([4*D,6*D]);cx.beginPath();cx.moveTo(0,H/2+.45*amp);cx.lineTo(W,H/2-.45*amp);cx.stroke();cx.setLineDash([])}}
-function drawTuner(){const W=tn.width,H=tn.height,d=W/tn.clientWidth,px=W/26;
- tx.clearRect(0,0,W,H);tx.fillStyle='#F4F5FF';tx.strokeStyle='#F4F5FF';tx.font=(10*d)+'px "IBM Plex Mono",monospace';tx.textAlign='center';
- const x0=W/2-(f-F0)*px;
- for(let v=F0;v<=F1;v+=.5){const x=x0+(v-F0)*px;if(x<-20||x>W+20)continue;const big=Math.abs(v%5)<.01,mid=Math.abs(v%1)<.01;
-  tx.globalAlpha=big?.9:mid?.5:.25;tx.fillRect(Math.round(x),H*.62-(big?H*.28:mid?H*.16:H*.08),Math.max(1,d),big?H*.28:mid?H*.16:H*.08);
-  if(big){tx.globalAlpha=.6;tx.fillText(v.toFixed(0),x,H*.86)}}
- P.forEach((p,i)=>{const x=x0+(p[2]-F0)*px;if(x<-80||x>W+80)return;tx.globalAlpha=1;tx.beginPath();tx.arc(x,H*.2,3.2*d,0,6.283);tx.fill();
-  tx.font=(10*d)+'px "IBM Plex Mono",monospace';tx.fillText(p[0].toUpperCase(),x,H*.13+(14*d)+2*d<H*.34?H*.2+14*d:H*.2+14*d)});
- tx.globalAlpha=1;tx.fillStyle='#F4F5FF';tx.fillRect(W/2-d,H*.36,2*d,H*.64);tx.beginPath();tx.moveTo(W/2-6*d,H*.36);tx.lineTo(W/2+6*d,H*.36);tx.lineTo(W/2,H*.36+8*d);tx.fill();}
+/* 刻度固定铺满宽度，频率→横坐标；指针在刻度上走 */
+const PAD=()=>tn.clientWidth<=420?18:28,fx=v=>PAD()+(v-F0)/(F1-F0)*(tn.clientWidth-2*PAD()),xf=x=>F0+(x-PAD())/(tn.clientWidth-2*PAD())*(F1-F0);
+function drawTuner(){const W=tn.width,H=tn.height,d=W/tn.clientWidth,small=tn.clientWidth<=420;
+ tx.clearRect(0,0,W,H);tx.fillStyle='#F4F5FF';tx.textAlign='center';tx.font=(small?9:10)*d+'px "IBM Plex Mono",monospace';
+ const base=H*.74;
+ for(let v=Math.ceil(F0);v<=F1;v+=1){const x=fx(v)*d,big=v%5===0;tx.globalAlpha=big?.85:.35;const h=big?H*.22:H*.1;tx.fillRect(Math.round(x),base-h,Math.max(1,d),h);
+  if(big&&!small){tx.globalAlpha=.5;tx.fillText(v,x,H*.9)}}
+ const[kn,dn]=station();
+ P.forEach((p,i)=>{const x=fx(p[2])*d,on=i===kn&&dn<TOL*.4;tx.globalAlpha=on?1:.75;tx.beginPath();tx.arc(x,H*.2,(on?4:3)*d,0,6.283);tx.fill();
+  if(!small){tx.globalAlpha=on?1:.6;tx.fillText(p[0].toUpperCase(),x,H*.2+15*d)}else{tx.globalAlpha=on?1:.55;tx.fillText(String(i+1).padStart(2,'0'),x,H*.2+13*d)}});
+ const nx=fx(f)*d;tx.globalAlpha=1;tx.fillRect(nx-d,H*.46,2*d,H*.54);tx.beginPath();tx.moveTo(nx-6*d,H*.46);tx.lineTo(nx+6*d,H*.46);tx.lineTo(nx,H*.46+8*d);tx.fill();
+ tx.globalAlpha=.12;tx.fillRect(nx-14*d,H*.46,28*d,H*.54);tx.globalAlpha=1}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const t=reduce?3:(now-t0)/1000;
  f=fs.value;
  const[k,dd]=station(),clar=Math.max(0,1-dd/TOL),cl=clar*clar*(3-2*clar);
  drawScope(t*.9,P[k][3],cl);drawTuner();
  const lock=cl>.82;$('rd').innerHTML='CH '+String(k+1).padStart(2,'0')+' · '+f.toFixed(1)+' MHZ · <i>'+(lock?'LOCK':'SCAN')+'</i>';
  const id=$('id');id.style.opacity=cl.toFixed(2);if(k!==lastK){$('nm').textContent=P[k][0];$('zh').textContent=P[k][1]+' · CH '+String(k+1).padStart(2,'0');lastK=k}
- if($('go').disabled===lock){$('go').disabled=!lock;if(lock){goPop.set(.6);goPop.config(.5,.45).to(1)}}$('tuner').setAttribute('aria-valuenow',k);$('tuner').setAttribute('aria-valuetext',P[k][0]+(lock?'，已锁定':''))}
+ if($('go').disabled===lock){$('go').disabled=!lock;if(lock){goPop.set(.6);goPop.config(.5,.45).to(1)}}keysOn(k,lock);$('tuner').setAttribute('aria-valuenow',k);$('tuner').setAttribute('aria-valuetext',P[k][0]+(lock?'，已锁定':''))}
 const tu=$('tuner'),lo=P[0][2],hi=P[N-1][2],tr=Phys.tracker();
 /* 频率是一根弹簧：拖动时 1:1 跟手，拖过两端被橡皮筋拉住；松手按速度投射，吸附到最近的频道，带一点回弹 */
 const fs=Phys.spring({value:f,response:.55,bounce:.22});
-const pxs=()=>tu.getBoundingClientRect().width/26,band=(x)=>x<lo?lo-Phys.rubber(lo-x,8):x>hi?hi+Phys.rubber(x-hi,8):x;
+const band=(x)=>x<lo?lo-Phys.rubber(lo-x,8):x>hi?hi+Phys.rubber(x-hi,8):x;
 let tickK=-1;function tickCheck(){const[k,dd]=station();if(k!==tickK&&dd<1.2){if(tickK>=0)Phys.tick();tickK=k}}
 function settle(vf){const proj=Math.min(hi,Math.max(lo,fs.value+Phys.project(vf*1000/1000,.994)));let best=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-proj);if(d<bd){bd=d;best=i}});
   fs.config(.6,.24).to(P[best][2],vf)}
-tu.addEventListener('pointerdown',e=>{drag={x:e.clientX,f:fs.value,moved:false};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);fs.set(fs.value);grip.config(.16,0).to(1)});
-tu.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;tr.add(e.clientX,0);fs.set(band(drag.f-(e.clientX-drag.x)/pxs()));tickCheck()});
+const fAt=e=>xf(e.clientX-tu.getBoundingClientRect().left);
+/* 按住指针附近：指针跟着手指走；按在别处：指针先弹过去，再跟手 */
+tu.addEventListener('pointerdown',e=>{const near=Math.abs(fx(fs.value)-(e.clientX-tu.getBoundingClientRect().left))<22;drag={x:e.clientX,f:fs.value,moved:false,near};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);grip.config(.16,0).to(1);if(near)fs.set(fs.value)});
+tu.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;if(!drag.moved)return;tr.add(e.clientX,0);
+  const t=band(fAt(e));if(drag.near)fs.set(t);else fs.config(.18,0).to(t);tickCheck()});
 const rel=e=>{if(!drag)return;const d=drag;drag=null;grip.config(.5,.45).to(0);
-  if(!d.moved&&e&&e.clientX!=null){const r=tu.getBoundingClientRect(),tf=d.f+(e.clientX-(r.left+r.width/2))/pxs();let b=0,bd=1e9;P.forEach((p,i)=>{const dd=Math.abs(p[2]-tf);if(dd<bd){bd=dd;b=i}});fs.config(.6,.24).to(P[b][2]);Phys.tick();return}
-  settle(-tr.velocity().x/pxs())};
+  if(!d.moved&&e&&e.clientX!=null){const tf=fAt(e);let b=0,bd=1e9;P.forEach((p,i)=>{const dd=Math.abs(p[2]-tf);if(dd<bd){bd=dd;b=i}});tune(b);return}
+  const ppf=(tn.clientWidth-2*PAD())/(F1-F0);settle(tr.velocity().x/ppf*.35)};
 tu.addEventListener('pointerup',rel);tu.addEventListener('pointercancel',rel);
 let wIdle=0,wRaw=null;tu.addEventListener('wheel',e=>{e.preventDefault();if(wRaw===null)wRaw=fs.value;wRaw+=(e.deltaY+e.deltaX)*.02;fs.set(band(wRaw));tickCheck();clearTimeout(wIdle);wIdle=setTimeout(()=>{wRaw=null;settle(0)},140)},{passive:false});
-tu.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'){fs.config(.5,.28).to(P[Math.min(N-1,k+1)][2]);e.preventDefault()}if(e.key==='ArrowLeft'){fs.config(.5,.28).to(P[Math.max(0,k-1)][2]);e.preventDefault()}});
+tu.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'){tune(Math.min(N-1,k+1));e.preventDefault()}if(e.key==='ArrowLeft'){tune(Math.max(0,k-1));e.preventDefault()}});
+/* 调到某个频道：指针带弹簧滑过去 */
+function tune(i){fs.config(.7,.2).to(P[i][2]);Phys.tick()}
+/* 旋钮：角度和频率一一对应（-120°…+120° 对应整条刻度）；周围一圈是六个频道名，一眼看全 */
+const SW=240,ang=v=>-SW/2+(v-F0)/(F1-F0)*SW;
+const knob=$('knob'),cap=$('cap'),ring=$('ring'),rot=$('rot'),NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||rot).appendChild(e);return e};
+/* 旋钮本体：外圈滚花，面上同心车纹，一个白点指示；高光不跟着转 */
+{const svg=rot.ownerSVGElement,defs=el('defs',{},svg),g=el('radialGradient',{id:'hl',cx:'35%',cy:'25%',r:'80%'},defs);
+ el('stop',{offset:'0','stop-color':'#FFFFFF','stop-opacity':'.16'},g);el('stop',{offset:'.55','stop-color':'#FFFFFF','stop-opacity':'0'},g);el('stop',{offset:'1','stop-color':'#5A0F00','stop-opacity':'.28'},g);
+ svg.insertBefore(defs,svg.firstChild);
+ el('circle',{r:99,fill:'#C93C16'});
+ for(let i=0;i<96;i++){const a=i/96*Math.PI*2;el('line',{x1:Math.sin(a)*89,y1:-Math.cos(a)*89,x2:Math.sin(a)*98,y2:-Math.cos(a)*98,stroke:'rgba(255,236,226,.42)','stroke-width':1.1})}
+ el('circle',{r:85,fill:'#F0521D',stroke:'rgba(120,24,0,.35)','stroke-width':1});
+ for(let r=14;r<85;r+=5)el('circle',{r,fill:'none',stroke:'rgba(90,16,0,.07)','stroke-width':1});
+ el('line',{x1:0,y1:-46,x2:0,y2:-76,stroke:'#FFF6F0','stroke-width':7,'stroke-linecap':'round'});
+ el('circle',{r:10,fill:'none',stroke:'rgba(90,16,0,.22)','stroke-width':1});
+ el('circle',{r:99,fill:'url(#hl)'},svg)}
+/* 周围的刻度和频道名 */
+const LB=P.map((p,i)=>{const b=document.createElement('button');b.type='button';b.className='lb';b.textContent=p[0].replace('Pilot','').toUpperCase();b.setAttribute('aria-label',p[0]+'，'+p[1]);
+  b.addEventListener('click',()=>{const[k]=station();if(k===i&&Math.abs(fs.target-P[i][2])<.01){fs.set(P[i][2]);enter();return}tune(i)});
+  Phys.press(b,{scale:.9});knob.appendChild(b);return b});
+function layout(){const kd=cap.offsetWidth,rw=ring.getBoundingClientRect().width||1,sc=300/rw,rk=kd/2;ring.innerHTML='';
+  const ln=(v,r1,r2,o,w)=>{const a=ang(v)*Math.PI/180;el('line',{x1:Math.sin(a)*r1*sc,y1:-Math.cos(a)*r1*sc,x2:Math.sin(a)*r2*sc,y2:-Math.cos(a)*r2*sc,stroke:'#F4F5FF','stroke-opacity':o,'stroke-width':w*sc},ring)};
+  for(let v=Math.ceil(F0);v<=F1;v+=1)ln(v,rk+9,rk+(v%5===0?15:12),v%5===0?.45:.22,1);
+  P.forEach(p=>ln(p[2],rk+9,rk+21,.9,1.6));
+  const Rl=rk+28;LB.forEach((b,i)=>{const a=ang(P[i][2])*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
+    b.style.transform='translate('+(s*Rl).toFixed(1)+'px,'+(-c*Rl).toFixed(1)+'px) translate('+(-50+50*s).toFixed(1)+'%,'+(-50-50*c).toFixed(1)+'%)'})}
+layout();addEventListener('resize',layout);document.fonts&&document.fonts.ready.then(layout);
+/* 拧旋钮：按住后绕中心转，转多少度指针走多少；靠近频道时有一点“咔哒”的吸力；松手按角速度继续转再吸附 */
+const ktr=Phys.tracker();let kg=null;
+const kpress=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{cap.style.scale=(1-v*.035).toFixed(4)}});
+const cang=e=>{const r=cap.getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))*180/Math.PI};
+cap.addEventListener('pointerdown',e=>{kg={a:cang(e),acc:0,f0:fs.value,moved:false};ktr.reset(0,0);cap.setPointerCapture(e.pointerId);kpress.config(.16,0).to(1)});
+cap.addEventListener('pointermove',e=>{if(!kg)return;const a=cang(e);let da=a-kg.a;if(da>180)da-=360;if(da<-180)da+=360;kg.a=a;kg.acc+=da;if(Math.abs(kg.acc)>4&&!kg.moved){kg.moved=true;kg.f0=fs.value;kg.acc=0}if(!kg.moved)return;ktr.add(kg.acc,0);
+  let raw=kg.f0+kg.acc/SW*(F1-F0),b=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-raw);if(d<bd){bd=d;b=i}});if(bd<1.4)raw+=(P[b][2]-raw)*.45;fs.set(band(raw));tickCheck()});
+const krel=()=>{if(!kg)return;const g=kg;kg=null;kpress.config(.5,.45).to(0);
+  if(!g.moved){const[k]=station();if(Math.abs(fs.target-P[k][2])<.01&&!$('go').disabled)enter();else tune(k);return}
+  settle(ktr.velocity().x/SW*(F1-F0)*.35)};
+cap.addEventListener('pointerup',krel);cap.addEventListener('pointercancel',krel);
+cap.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'||e.key==='ArrowUp'){tune(Math.min(N-1,k+1));e.preventDefault()}if(e.key==='ArrowLeft'||e.key==='ArrowDown'){tune(Math.max(0,k-1));e.preventDefault()}if(e.key==='Enter'&&!$('go').disabled)enter()});
+let kwI=0,kwR=null;knob.addEventListener('wheel',e=>{e.preventDefault();if(kwR===null)kwR=fs.value;kwR+=(e.deltaY+e.deltaX)*.02;fs.set(band(kwR));tickCheck();clearTimeout(kwI);kwI=setTimeout(()=>{kwR=null;settle(0)},140)},{passive:false});
+/* 每帧：旋钮角度跟着频率走；锁定的频道名点亮 */
+let lastOn=-2;function keysOn(k,lock){rot.setAttribute('transform','rotate('+ang(f).toFixed(2)+')');cap.setAttribute('aria-valuenow',k);cap.setAttribute('aria-valuetext',P[k][0]);
+  const on=lock?k:-1;if(on===lastOn)return;lastOn=on;LB.forEach((b,i)=>b.classList.toggle('on',i===on))}
+
 /* 按住频率尺：整条尺微微下沉 */
 const grip=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{tu.style.transform='translateY('+(v*2).toFixed(2)+'px) scale('+(1-v*.012).toFixed(4)+')'}});
 /* 示波屏开关机：竖向从一条亮线弹开；进入时收成一个点 */
@@ -126,12 +190,13 @@ Phys.press($('go'),{scale:.94});
 const goPop=Phys.spring({value:1,response:.5,bounce:.45,onUpdate:v=>{$('go').style.transform='scale('+v.toFixed(4)+')'}});
 /* 锁定后轻点示波屏也算“进入” */
 document.querySelector('.scope').addEventListener('click',e=>{if(e.target.closest('.go'))return;if(!$('go').disabled)$('go').click()});
-$('go').addEventListener('click',()=>{const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);const t=$('toast');t.textContent='草图 · 这里将进入 '+P[k][0];
- setTimeout(()=>t.classList.add('on'),600);setTimeout(()=>{t.classList.remove('on');sxx.config(.5,.2).to(1);sy.config(.7,.3).to(1)},2400)});
+$('go').addEventListener('click',()=>enter());
+function enter(){const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);const t=$('toast');t.textContent='草图 · 这里将进入 '+P[k][0];
+ setTimeout(()=>t.classList.add('on'),600);setTimeout(()=>{t.classList.remove('on');sxx.config(.5,.2).to(1);sy.config(.7,.3).to(1)},2400)}
 /* 整页弹性：上下拉整台仪器，松手弹回 */
-const app=document.querySelector('.app');Phys.elastic({axis:'y',scale:.35,skip:e=>!!(e.target.closest&&e.target.closest('.tuner')),onOffset:v=>app.style.transform='translateY('+v.toFixed(2)+'px)'});
+const app=document.querySelector('.app');Phys.elastic({axis:'y',scale:.35,skip:e=>!!(e.target.closest&&e.target.closest('.tuner,.knob')),onOffset:v=>app.style.transform='translateY('+v.toFixed(2)+'px)'});
 /* 开场：示波屏弹开，频率从左端带惯性扫到第一个频道 */
-if(!still){setTimeout(()=>sy.to(1),300);if(!reduce){fs.set(82);setTimeout(()=>fs.config(1.5,.16).to(P[0][2]),350)}}
+if(!still){setTimeout(()=>sy.to(1),300);if(!reduce){fs.set(F0);setTimeout(()=>fs.config(1.5,.16).to(P[0][2]),350)}}
 requestAnimationFrame(frame);
 </script>
 </body>
