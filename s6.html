@@ -98,7 +98,7 @@ function pick(i,tick){if(i===cur)return;const was=cur;cur=i;links.forEach((a,k)=
   const p=i<0?HOME:ART[i];plate(p,i);show(p)}
 links.forEach(a=>{const i=+a.dataset.i;
   a.addEventListener('mouseenter',()=>!touch&&pick(i));a.addEventListener('focus',()=>pick(i));
-  a.addEventListener('click',e=>{e.preventDefault();if(scrubbed){scrubbed=false;return}if(touch&&cur!==i){pick(i,true);return}go(i)})});
+  a.addEventListener('click',e=>{e.preventDefault();if(scrubbed){scrubbed=false;return}go(i)})});
 list.addEventListener('mouseleave',()=>{if(!touch&&!entering)pick(-1)});
 /* 进入：画面以弹簧铺满全屏（桌面向左展开，手机向下展开） */
 const st=document.getElementById('stage'),mob=()=>innerWidth<=760;
@@ -112,6 +112,8 @@ st.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;sw={x:e.
 addEventListener('pointermove',e=>{if(!sw)return;tr.add(e.clientX,0);const dx=e.clientX-sw.x;const atEnd=(dx<0&&cur===N-1)||(dx>0&&cur===0);
   sxs.set(atEnd?Phys.rubber(dx,innerWidth*.5):dx*.55)});
 const swEnd=()=>{if(!sw)return;sw=null;const v=tr.velocity().x,dx=sxs.value;let n=cur;
+  /* 在画上轻点（没有滑动）：直接进入当前这幅；还没选时进入第一幅 */
+  if(Math.abs(dx)<6&&Math.abs(v)<200&&!entering){go(cur<0?0:cur);return}
   if(dx<-50||v<-500)n=Math.min(N-1,cur+1);else if(dx>50||v>500)n=Math.max(cur<0?-1:0,cur-1);
   if(n!==cur)pick(n,true);sxs.config(.5,.28).to(0,v*.3)};
 addEventListener('pointerup',swEnd);addEventListener('pointercancel',swEnd);

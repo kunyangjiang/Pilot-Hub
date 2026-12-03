@@ -101,7 +101,7 @@ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const
  drawScope(t*.9,P[k][3],cl);drawTuner();
  const lock=cl>.82;$('rd').innerHTML='CH '+String(k+1).padStart(2,'0')+' · '+f.toFixed(1)+' MHZ · <i>'+(lock?'LOCK':'SCAN')+'</i>';
  const id=$('id');id.style.opacity=cl.toFixed(2);if(k!==lastK){$('nm').textContent=P[k][0];$('zh').textContent=P[k][1]+' · CH '+String(k+1).padStart(2,'0');lastK=k}
- $('go').disabled=!lock;$('tuner').setAttribute('aria-valuenow',k);$('tuner').setAttribute('aria-valuetext',P[k][0]+(lock?'，已锁定':''))}
+ if($('go').disabled===lock){$('go').disabled=!lock;if(lock){goPop.set(.6);goPop.config(.5,.45).to(1)}}$('tuner').setAttribute('aria-valuenow',k);$('tuner').setAttribute('aria-valuetext',P[k][0]+(lock?'，已锁定':''))}
 const tu=$('tuner'),lo=P[0][2],hi=P[N-1][2],tr=Phys.tracker();
 /* 频率是一根弹簧：拖动时 1:1 跟手，拖过两端被橡皮筋拉住；松手按速度投射，吸附到最近的频道，带一点回弹 */
 const fs=Phys.spring({value:f,response:.55,bounce:.22});
@@ -109,9 +109,11 @@ const pxs=()=>tu.getBoundingClientRect().width/26,band=(x)=>x<lo?lo-Phys.rubber(
 let tickK=-1;function tickCheck(){const[k,dd]=station();if(k!==tickK&&dd<1.2){if(tickK>=0)Phys.tick();tickK=k}}
 function settle(vf){const proj=Math.min(hi,Math.max(lo,fs.value+Phys.project(vf*1000/1000,.994)));let best=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-proj);if(d<bd){bd=d;best=i}});
   fs.config(.6,.24).to(P[best][2],vf)}
-tu.addEventListener('pointerdown',e=>{drag={x:e.clientX,f:fs.value};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);fs.set(fs.value);grip.config(.16,0).to(1)});
-tu.addEventListener('pointermove',e=>{if(!drag)return;tr.add(e.clientX,0);fs.set(band(drag.f-(e.clientX-drag.x)/pxs()));tickCheck()});
-const rel=()=>{if(!drag)return;drag=null;grip.config(.5,.45).to(0);settle(-tr.velocity().x/pxs())};
+tu.addEventListener('pointerdown',e=>{drag={x:e.clientX,f:fs.value,moved:false};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);fs.set(fs.value);grip.config(.16,0).to(1)});
+tu.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;tr.add(e.clientX,0);fs.set(band(drag.f-(e.clientX-drag.x)/pxs()));tickCheck()});
+const rel=e=>{if(!drag)return;const d=drag;drag=null;grip.config(.5,.45).to(0);
+  if(!d.moved&&e&&e.clientX!=null){const r=tu.getBoundingClientRect(),tf=d.f+(e.clientX-(r.left+r.width/2))/pxs();let b=0,bd=1e9;P.forEach((p,i)=>{const dd=Math.abs(p[2]-tf);if(dd<bd){bd=dd;b=i}});fs.config(.6,.24).to(P[b][2]);Phys.tick();return}
+  settle(-tr.velocity().x/pxs())};
 tu.addEventListener('pointerup',rel);tu.addEventListener('pointercancel',rel);
 let wIdle=0,wRaw=null;tu.addEventListener('wheel',e=>{e.preventDefault();if(wRaw===null)wRaw=fs.value;wRaw+=(e.deltaY+e.deltaX)*.02;fs.set(band(wRaw));tickCheck();clearTimeout(wIdle);wIdle=setTimeout(()=>{wRaw=null;settle(0)},140)},{passive:false});
 tu.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'){fs.config(.5,.28).to(P[Math.min(N-1,k+1)][2]);e.preventDefault()}if(e.key==='ArrowLeft'){fs.config(.5,.28).to(P[Math.max(0,k-1)][2]);e.preventDefault()}});
@@ -121,6 +123,9 @@ const grip=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{tu.style.trans
 const crt=document.querySelector('.crt'),sy=Phys.spring({value:still?1:.004,response:.7,bounce:.3,onUpdate:()=>crtPut()}),sxx=Phys.spring({value:1,response:.45,bounce:0,onUpdate:()=>crtPut()});
 function crtPut(){crt.style.transform='scale('+Math.max(.004,sxx.value).toFixed(4)+','+Math.max(.004,sy.value).toFixed(4)+')'}crtPut();
 Phys.press($('go'),{scale:.94});
+const goPop=Phys.spring({value:1,response:.5,bounce:.45,onUpdate:v=>{$('go').style.transform='scale('+v.toFixed(4)+')'}});
+/* 锁定后轻点示波屏也算“进入” */
+document.querySelector('.scope').addEventListener('click',e=>{if(e.target.closest('.go'))return;if(!$('go').disabled)$('go').click()});
 $('go').addEventListener('click',()=>{const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);const t=$('toast');t.textContent='草图 · 这里将进入 '+P[k][0];
  setTimeout(()=>t.classList.add('on'),600);setTimeout(()=>{t.classList.remove('on');sxx.config(.5,.2).to(1);sy.config(.7,.3).to(1)},2400)});
 /* 整页弹性：上下拉整台仪器，松手弹回 */

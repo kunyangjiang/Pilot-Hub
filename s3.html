@@ -54,7 +54,7 @@ function pick(i,tick){if(i===cur)return;cur=i;tabs.forEach((a,k)=>a.classList.to
   if(i<0){b.classList.add('off');return}document.getElementById('bz').textContent=P[i][1];document.getElementById('be').textContent=P[i][0];b.classList.remove('off')}
 let scrub=false,moved=false;
 tabs.forEach(a=>{const i=+a.dataset.i;a.addEventListener('mouseenter',()=>!touch&&pick(i));a.addEventListener('focus',()=>pick(i));
-  a.addEventListener('click',e=>{e.preventDefault();if(moved){moved=false;return}if(touch&&cur!==i){pick(i,true);return}go(i)})});
+  a.addEventListener('click',e=>{e.preventDefault();if(moved){moved=false;return}go(i)})});
 nav.addEventListener('mouseleave',()=>{if(!touch)pick(-1);lens.to(0)});
 /* 按下：选中面板被压窄、透镜加深；松手弹回 */
 addEventListener('pointerdown',e=>{mx=e.clientX;my=innerHeight-e.clientY;lens.to(1.6);squeeze.config(.18,0).to(1);setW();if(e.pointerType!=='mouse'){scrub=true;moved=false}});

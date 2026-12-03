@@ -72,7 +72,7 @@ function pick(i,fromScrub){if(i===cur)return;const was=cur;cur=i;links.forEach((
   if(i>=0){if(was<0)by.set(rowY(i));else by.to(rowY(i));bo.to(1);if(fromScrub)Phys.tick()}else bo.to(0);barPut()}
 links.forEach(a=>{const i=+a.dataset.i;
   a.addEventListener('mouseenter',()=>{if(!touch)pick(i)});a.addEventListener('focus',()=>pick(i));
-  a.addEventListener('click',e=>{e.preventDefault();if(scrubbed){scrubbed=false;return}if(touch&&cur!==i){pick(i);return}go(i)})});
+  a.addEventListener('click',e=>{e.preventDefault();if(scrubbed){scrubbed=false;return}go(i)})});
 list.addEventListener('mouseleave',()=>{if(!touch)pick(-1)});
 /* 手指在名字上滑动：手指下的那一个被选中，每换一个轻震一下 */
 let scrubbing=false,scrubbed=false;
