@@ -79,6 +79,13 @@
     return sp;
   }
 
+  /* 六个 Pilot 的线上地址 */
+  const URL = { ArtPilot: 'https://artpilot-bi3.pages.dev/', PhiloPilot: 'https://philopilot.pages.dev/', PsychoPilot: 'https://psychopilot.pages.dev/',
+    DataPilot: 'https://datapilot.kunyangjiang0820.workers.dev/', SignaPilot: 'https://signapilot-ejb.pages.dev/', MarketPilot: 'https://marketpilot-51q.pages.dev/' };
+  /* 进入：放完转场动画再整页跳过去；从目标站点返回时页面重新载入，不停在收起的状态 */
+  function go(name, delay = 600) { const u = URL[name]; if (!u) return; setTimeout(() => { try { window.top.location.href = u; } catch (e) { location.href = u; } }, reduce ? 0 : delay); }
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
   const tick = () => { try { navigator.vibrate && navigator.vibrate(6); } catch (e) {} };
-  window.Phys = { spring, rubber, project, tracker, press, elastic, tick, reduce };
+  window.Phys = { go, URL, spring, rubber, project, tracker, press, elastic, tick, reduce };
 })();

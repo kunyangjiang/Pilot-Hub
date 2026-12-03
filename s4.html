@@ -32,7 +32,7 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
   font:500 12px/1 var(--mono);letter-spacing:.14em;padding:12px 16px;cursor:pointer;transition:opacity .3s}
 .go[disabled]{opacity:0;pointer-events:none}
 .go:focus-visible{outline:2px solid var(--w);outline-offset:3px}
-.tuner{grid-area:tuner;position:relative;height:84px;border:1px solid var(--w3);touch-action:none;cursor:grab;outline:none;user-select:none}
+.tuner{grid-area:tuner;position:relative;height:96px;border:1px solid var(--w3);touch-action:none;cursor:grab;outline:none;user-select:none}
 .tuner:active{cursor:grabbing}.tuner:focus-visible{border-color:var(--w)}
 .tuner canvas{position:absolute;inset:0;width:100%;height:100%}
 .knob{grid-area:knob;position:relative;border:1px solid var(--w3);min-height:0;overflow:hidden}
@@ -44,10 +44,8 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
 .knob .lb{position:absolute;left:50%;top:calc(50% + var(--ky,0px));padding:6px 4px;border:0;background:none;color:var(--w2);font:500 10.5px/1 var(--mono);letter-spacing:.16em;cursor:pointer;white-space:nowrap;transition:color .25s}
 .knob .lb:hover{color:var(--w)}.knob .lb.on{color:var(--w)}
 .knob .lb:focus-visible{outline:1px solid var(--w)}
-.toast{pointer-events:none;position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.35s;font:400 12px/1 var(--mono);letter-spacing:.14em;color:var(--bg);background:var(--w);padding:13px 16px;white-space:nowrap}
-.toast.on{opacity:1}
 @media (max-width:640px){.bar .brand span{display:none}.id b{font-size:clamp(34px,11vw,52px)}.go{top:14px;bottom:auto}
-  .app{gap:10px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto 168px;grid-template-areas:'bar' 'scope' 'tuner' 'knob';--kd:88px;--rw:240px;--ky:18px}.tuner{height:58px}
+  .app{gap:10px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto 168px;grid-template-areas:'bar' 'scope' 'tuner' 'knob';--kd:88px;--rw:240px;--ky:18px}.tuner{height:92px}
   .knob .lb{font-size:9.5px;letter-spacing:.12em}}
 </style>
 </head>
@@ -61,7 +59,6 @@ body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-hig
   <div class="knob" id="knob"><svg class="ring" id="ring" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
     <div class="cap" id="cap" tabindex="0" role="slider" aria-label="调台旋钮：拖动旋转或按方向键" aria-valuemin="0" aria-valuemax="5"><svg viewBox="-100 -100 200 200" aria-hidden="true"><g id="rot"></g></svg></div></div>
 </div>
-<div class="toast" id="toast" role="status"></div>
 <script src="phys.js"></script>
 <script>
 const P=[['ArtPilot','艺术',88.2,0],['PhiloPilot','哲学',98.6,1],['PsychoPilot','心理学',108.4,2],['DataPilot','数据',118.0,3],['SignaPilot','符号',128.8,4],['MarketPilot','金融市场',139.7,6]],N=P.length;
@@ -100,17 +97,16 @@ function drawScope(t,k,clar){const W=sc.width,H=sc.height,cell=Math.round(6*D),r
     if(v>.05){cx.beginPath();cx.arc(qx,qy,r0*Math.sqrt(v),0,6.283);cx.fill()}}}
   cx.strokeStyle='rgba(244,245,255,.55)';cx.setLineDash([4*D,6*D]);cx.beginPath();cx.moveTo(0,H/2+.45*amp);cx.lineTo(W,H/2-.45*amp);cx.stroke();cx.setLineDash([])}}
 /* 刻度固定铺满宽度，频率→横坐标；指针在刻度上走 */
-const PAD=()=>tn.clientWidth<=420?18:28,fx=v=>PAD()+(v-F0)/(F1-F0)*(tn.clientWidth-2*PAD()),xf=x=>F0+(x-PAD())/(tn.clientWidth-2*PAD())*(F1-F0);
-function drawTuner(){const W=tn.width,H=tn.height,d=W/tn.clientWidth,small=tn.clientWidth<=420;
- tx.clearRect(0,0,W,H);tx.fillStyle='#F4F5FF';tx.textAlign='center';tx.font=(small?9:10)*d+'px "IBM Plex Mono",monospace';
- const base=H*.74;
- for(let v=Math.ceil(F0);v<=F1;v+=1){const x=fx(v)*d,big=v%5===0;tx.globalAlpha=big?.85:.35;const h=big?H*.22:H*.1;tx.fillRect(Math.round(x),base-h,Math.max(1,d),h);
-  if(big&&!small){tx.globalAlpha=.5;tx.fillText(v,x,H*.9)}}
- const[kn,dn]=station();
- P.forEach((p,i)=>{const x=fx(p[2])*d,on=i===kn&&dn<TOL*.4;tx.globalAlpha=on?1:.75;tx.beginPath();tx.arc(x,H*.2,(on?4:3)*d,0,6.283);tx.fill();
-  if(!small){tx.globalAlpha=on?1:.6;tx.fillText(p[0].toUpperCase(),x,H*.2+15*d)}else{tx.globalAlpha=on?1:.55;tx.fillText(String(i+1).padStart(2,'0'),x,H*.2+13*d)}});
- const nx=fx(f)*d;tx.globalAlpha=1;tx.fillRect(nx-d,H*.46,2*d,H*.54);tx.beginPath();tx.moveTo(nx-6*d,H*.46);tx.lineTo(nx+6*d,H*.46);tx.lineTo(nx,H*.46+8*d);tx.fill();
- tx.globalAlpha=.12;tx.fillRect(nx-14*d,H*.46,28*d,H*.54);tx.globalAlpha=1}
+/* 频率尺：指针固定在正中，整条刻度在下面左右走；一屏约 26 MHz */
+const pxs=()=>tn.clientWidth/26,fx=v=>tn.clientWidth/2+(v-f)*pxs(),xf=x=>f+(x-tn.clientWidth/2)/pxs();
+function drawTuner(){const W=tn.width,H=tn.height,d=W/tn.clientWidth,px=pxs()*d;
+ tx.clearRect(0,0,W,H);tx.fillStyle='#F4F5FF';tx.font=(10*d)+'px "IBM Plex Mono",monospace';tx.textAlign='center';
+ const x0=W/2-(f-F0)*px;
+ for(let v=F0;v<=F1;v+=.5){const x=x0+(v-F0)*px;if(x<-20||x>W+20)continue;const big=Math.abs(v%5)<.01,mid=Math.abs(v%1)<.01;
+  tx.globalAlpha=big?.9:mid?.5:.25;tx.fillRect(Math.round(x),H*.62-(big?H*.28:mid?H*.16:H*.08),Math.max(1,d),big?H*.28:mid?H*.16:H*.08);
+  if(big){tx.globalAlpha=.6;tx.fillText(v.toFixed(0),x,H*.86)}}
+ P.forEach(p=>{const x=x0+(p[2]-F0)*px;if(x<-80||x>W+80)return;tx.globalAlpha=1;tx.beginPath();tx.arc(x,H*.2,3.2*d,0,6.283);tx.fill();tx.fillText(p[0].toUpperCase(),x,H*.2+14*d)});
+ tx.globalAlpha=1;tx.fillRect(W/2-d,H*.36,2*d,H*.64);tx.beginPath();tx.moveTo(W/2-6*d,H*.36);tx.lineTo(W/2+6*d,H*.36);tx.lineTo(W/2,H*.36+8*d);tx.fill()}
 function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const t=reduce?3:(now-t0)/1000;
  f=fs.value;
  const[k,dd]=station(),clar=Math.max(0,1-dd/TOL),cl=clar*clar*(3-2*clar);
@@ -127,12 +123,12 @@ function settle(vf){const proj=Math.min(hi,Math.max(lo,fs.value+Phys.project(vf*
   fs.config(.6,.24).to(P[best][2],vf)}
 const fAt=e=>xf(e.clientX-tu.getBoundingClientRect().left);
 /* 按住指针附近：指针跟着手指走；按在别处：指针先弹过去，再跟手 */
-tu.addEventListener('pointerdown',e=>{const near=Math.abs(fx(fs.value)-(e.clientX-tu.getBoundingClientRect().left))<22;drag={x:e.clientX,f:fs.value,moved:false,near};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);grip.config(.16,0).to(1);if(near)fs.set(fs.value)});
-tu.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;if(!drag.moved)return;tr.add(e.clientX,0);
-  const t=band(fAt(e));if(drag.near)fs.set(t);else fs.config(.18,0).to(t);tickCheck()});
+tu.addEventListener('pointerdown',e=>{drag={x:e.clientX,f:fs.value,moved:false};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);grip.config(.16,0).to(1)});
+tu.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6&&!drag.moved){drag.moved=true;drag.x=e.clientX;drag.f=fs.value}if(!drag.moved)return;tr.add(e.clientX,0);
+  fs.set(band(drag.f-(e.clientX-drag.x)/pxs()));tickCheck()});
 const rel=e=>{if(!drag)return;const d=drag;drag=null;grip.config(.5,.45).to(0);
   if(!d.moved&&e&&e.clientX!=null){const tf=fAt(e);let b=0,bd=1e9;P.forEach((p,i)=>{const dd=Math.abs(p[2]-tf);if(dd<bd){bd=dd;b=i}});tune(b);return}
-  const ppf=(tn.clientWidth-2*PAD())/(F1-F0);settle(tr.velocity().x/ppf*.35)};
+  settle(-tr.velocity().x/pxs())};
 tu.addEventListener('pointerup',rel);tu.addEventListener('pointercancel',rel);
 let wIdle=0,wRaw=null;tu.addEventListener('wheel',e=>{e.preventDefault();if(wRaw===null)wRaw=fs.value;wRaw+=(e.deltaY+e.deltaX)*.02;fs.set(band(wRaw));tickCheck();clearTimeout(wIdle);wIdle=setTimeout(()=>{wRaw=null;settle(0)},140)},{passive:false});
 tu.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'){tune(Math.min(N-1,k+1));e.preventDefault()}if(e.key==='ArrowLeft'){tune(Math.max(0,k-1));e.preventDefault()}});
@@ -165,20 +161,23 @@ function layout(){const kd=cap.offsetWidth,rw=ring.getBoundingClientRect().width
     b.style.transform='translate('+(s*Rl).toFixed(1)+'px,'+(-c*Rl).toFixed(1)+'px) translate('+(-50+50*s).toFixed(1)+'%,'+(-50-50*c).toFixed(1)+'%)'})}
 layout();addEventListener('resize',layout);document.fonts&&document.fonts.ready.then(layout);
 /* 拧旋钮：有分量的旋钮——手转 1 度，旋钮只走约半度；靠近圆心的抖动不算数；每个频道是一道卡位，要多拧一点才出得去；松手只带很少的惯性 */
-const GEAR=.5,DZ=1.6,HOLD=.12;
+const GEAR=.62,DET=.55;
+/* 卡位用正弦曲线：频道正中走得慢（阻力），两台之间走得快，过渡是连续的，不会一顿一顿 */
 function detent(raw){let i=0,bd=1e9;P.forEach((p,j)=>{const d=Math.abs(p[2]-raw);if(d<bd){bd=d;i=j}});
-  const s0=P[i][2],d=raw-s0,a=Math.abs(d),sg=Math.sign(d);if(a<DZ)return s0+d*HOLD;
-  const nb=P[i+sg]?Math.abs(P[i+sg][2]-s0)/2:a+DZ+10,k=(nb-DZ*HOLD)/(nb-DZ);return s0+sg*(DZ*HOLD+(a-DZ)*k)}
+  const s0=P[i][2],d=raw-s0,sg=Math.sign(d)||1,nb=P[i+sg];if(!nb)return raw;const H=Math.abs(nb[2]-s0)/2;
+  return s0+d-DET*H/Math.PI*Math.sin(Math.PI*d/H)}
 const ktr=Phys.tracker();let kg=null;
 const kpress=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{cap.style.scale=(1-v*.035).toFixed(4)}});
 const cang=e=>{const r=cap.getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))*180/Math.PI};
-cap.addEventListener('pointerdown',e=>{kg={a:cang(e),acc:0,f0:fs.value,moved:false,raw:fs.value};ktr.reset(0,0);cap.setPointerCapture(e.pointerId);kpress.config(.16,0).to(1)});
-cap.addEventListener('pointermove',e=>{if(!kg)return;const a=cang(e);let da=a-kg.a;if(da>180)da-=360;if(da<-180)da+=360;const r=cap.getBoundingClientRect(),R=r.width/2,dist=Math.hypot(e.clientX-(r.left+R),e.clientY-(r.top+R)),w=Math.min(1,Math.max(0,(dist-R*.2)/(R*.45)));
-  kg.a=a;kg.acc+=da*w;if(Math.abs(kg.acc)>6&&!kg.moved){kg.moved=true;kg.f0=fs.value;kg.acc=0}if(!kg.moved)return;ktr.add(kg.acc,0);
-  kg.raw=kg.f0+kg.acc*GEAR/SW*(F1-F0);fs.set(band(detent(kg.raw)));tickCheck()});
+cap.addEventListener('pointerdown',e=>{kg={a:cang(e),acc:0,f0:fs.value,moved:false};ktr.reset(0,0);cap.setPointerCapture(e.pointerId);kpress.config(.16,0).to(1)});
+/* 手指离圆心太近时角度会乱跳，那一小块按比例少算；频率用一根很快的弹簧跟手，抹掉手指的毛刺 */
+cap.addEventListener('pointermove',e=>{if(!kg)return;const a=cang(e);let da=a-kg.a;if(da>180)da-=360;if(da<-180)da+=360;
+  const r=cap.getBoundingClientRect(),R=r.width/2,dist=Math.hypot(e.clientX-(r.left+R),e.clientY-(r.top+R)),w=Math.min(1,Math.max(0,(dist-R*.1)/(R*.3)));
+  kg.a=a;kg.acc+=da*w;if(Math.abs(kg.acc)>5&&!kg.moved){kg.moved=true;kg.f0=fs.value;kg.acc=0}if(!kg.moved)return;ktr.add(kg.acc,0);
+  fs.config(.1,0).to(band(detent(kg.f0+kg.acc*GEAR/SW*(F1-F0))));tickCheck()});
 const krel=()=>{if(!kg)return;const g=kg;kg=null;kpress.config(.5,.45).to(0);
   if(!g.moved){const[k]=station();if(Math.abs(fs.target-P[k][2])<.01&&!$('go').disabled)enter();else tune(k);return}
-  settle(Math.max(-12,Math.min(12,ktr.velocity().x*GEAR/SW*(F1-F0)*.12)))};
+  settle(Math.max(-12,Math.min(12,ktr.velocity().x*GEAR/SW*(F1-F0)*.18)))};
 cap.addEventListener('pointerup',krel);cap.addEventListener('pointercancel',krel);
 cap.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'||e.key==='ArrowUp'){tune(Math.min(N-1,k+1));e.preventDefault()}if(e.key==='ArrowLeft'||e.key==='ArrowDown'){tune(Math.max(0,k-1));e.preventDefault()}if(e.key==='Enter'&&!$('go').disabled)enter()});
 let kwI=0,kwR=null;knob.addEventListener('wheel',e=>{e.preventDefault();if(kwR===null)kwR=fs.value;kwR+=(e.deltaY+e.deltaX)*(e.deltaMode===1?16:1)*.008;fs.set(band(detent(kwR)));tickCheck();clearTimeout(kwI);kwI=setTimeout(()=>{kwR=null;settle(0)},140)},{passive:false});
@@ -196,8 +195,7 @@ const goPop=Phys.spring({value:1,response:.5,bounce:.45,onUpdate:v=>{$('go').sty
 /* 锁定后轻点示波屏也算“进入” */
 document.querySelector('.scope').addEventListener('click',e=>{if(e.target.closest('.go'))return;if(!$('go').disabled)$('go').click()});
 $('go').addEventListener('click',()=>enter());
-function enter(){const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);const t=$('toast');t.textContent='草图 · 这里将进入 '+P[k][0];
- setTimeout(()=>t.classList.add('on'),600);setTimeout(()=>{t.classList.remove('on');sxx.config(.5,.2).to(1);sy.config(.7,.3).to(1)},2400)}
+function enter(){const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);Phys.go(P[k][0],560)}
 /* 整页弹性：上下拉整台仪器，松手弹回 */
 const app=document.querySelector('.app');Phys.elastic({axis:'y',scale:.35,skip:e=>!!(e.target.closest&&e.target.closest('.tuner,.knob')),onOffset:v=>app.style.transform='translateY('+v.toFixed(2)+'px)'});
 /* 开场：示波屏弹开，频率从左端带惯性扫到第一个频道 */
