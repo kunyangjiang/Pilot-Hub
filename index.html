@@ -32,17 +32,14 @@ iframe{flex:1 1 auto;width:100%;border:0;display:block;background:#000}
   <h1>Pilot 宇宙 · 草图</h1>
   <nav class="tabs" id="tabs" aria-label="方案">
     <a href="#light"><small>1</small>光窗</a>
-    <a href="#op"><small>2</small>欧普</a>
-    <a href="#instrument"><small>3</small>仪器</a>
-    <a href="#paintings"><small>4</small>大画</a>
-    <a href="#altar"><small>5</small>祭坛画</a>
+    <a href="#instrument"><small>2</small>仪器</a>
+    <a href="#paintings"><small>3</small>大画</a>
   </nav>
   <span class="note" id="note"></span>
 </header>
 <iframe id="f" title="草图"></iframe>
 <script>
-const MAP={light:['s1.html','悬停名字换光；点击进入'],op:['s3.html','鼠标是透镜；点击进入'],
-  instrument:['s4.html','拖动底部频率尺调台'],paintings:['s5.html','拖动或滚轮横向走；点击进入'],altar:['s6.html','悬停名字换画；手机在画上左右滑']};
+const MAP={light:['s1.html','悬停名字换光；点击进入'],instrument:['s4.html','拖动底部频率尺调台'],paintings:['s5.html','拖动或滚轮横向走；点击进入']};
 function show(){let k=location.hash.slice(1);if(!MAP[k])k='light';const f=document.getElementById('f'),src=MAP[k][0];
   if(f.getAttribute('src')!==src)f.setAttribute('src',src);document.getElementById('note').textContent=MAP[k][1];
   document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
