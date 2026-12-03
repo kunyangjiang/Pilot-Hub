@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>仪器 · Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;800&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;700&display=swap">
+<style>
+/* 一台观测仪器：钴蓝底、白色读数、网点示波屏；底部频率尺拖动调台，调准某个频道时信号锁定；拖动、惯性、吸附、开关机都是弹簧 */
+:root{--bg:#1A28B0;--bg2:#15219A;--w:#F4F5FF;--w2:rgba(244,245,255,.62);--w3:rgba(244,245,255,.22);
+  --disp:"Inter Tight",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--zh:"Noto Sans SC",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--w);font-family:var(--disp);-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.app{will-change:transform}
+.app{position:fixed;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;
+  padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(20px,env(safe-area-inset-left,0px))}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;font:400 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.bar .brand{display:flex;gap:12px;align-items:center}.bar .brand b{font:800 18px/1 var(--disp);letter-spacing:-.01em;text-transform:none}
+.bar .rd{color:var(--w2);text-align:right;font-variant-numeric:tabular-nums}
+.bar .rd i{font-style:normal;color:var(--w)}
+.scope{position:relative;border:1px solid var(--w3);overflow:hidden;background:var(--bg2)}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.scope .crt{position:absolute;inset:0;transform-origin:50% 50%}
+.id{position:absolute;left:clamp(16px,3vw,40px);bottom:clamp(14px,3vw,36px);pointer-events:none;transition:opacity .4s}
+.id b{display:block;font:800 clamp(40px,8.4vw,124px)/.92 var(--disp);letter-spacing:-.035em}
+.id span{display:block;margin-top:10px;font:400 12px/1 var(--mono);letter-spacing:.2em;color:var(--w2)}
+.go{position:absolute;right:clamp(16px,3vw,40px);bottom:clamp(14px,3vw,36px);display:flex;align-items:center;gap:10px;border:1px solid var(--w);background:var(--w);color:var(--bg);
+  font:500 12px/1 var(--mono);letter-spacing:.14em;padding:12px 16px;cursor:pointer;transition:opacity .3s}
+.go[disabled]{opacity:0;pointer-events:none}
+.go:focus-visible{outline:2px solid var(--w);outline-offset:3px}
+.tuner{position:relative;height:96px;border:1px solid var(--w3);touch-action:none;cursor:grab;outline:none;user-select:none}
+.tuner:active{cursor:grabbing}.tuner:focus-visible{border-color:var(--w)}
+.tuner canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;right:10px;top:8px;font:400 10px/1 var(--mono);letter-spacing:.14em;color:var(--w2);pointer-events:none}
+.toast{pointer-events:none;position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.35s;font:400 12px/1 var(--mono);letter-spacing:.14em;color:var(--bg);background:var(--w);padding:13px 16px;white-space:nowrap}
+.toast.on{opacity:1}
+@media (max-width:640px){.bar .brand span{display:none}.id b{font-size:clamp(34px,11vw,52px)}.go{top:14px;bottom:auto}.hint{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar"><div class="brand"><b>Pilot</b></div><div class="rd" id="rd">CH -- · ---.- HZ · <i>SCAN</i></div></header>
+  <section class="scope" aria-label="示波屏"><div class="crt"><canvas id="sc" aria-hidden="true"></canvas>
+    <div class="id" id="id"><b id="nm">&nbsp;</b><span id="zh">&nbsp;</span></div>
+    <button class="go" id="go" disabled>进入 ↳</button></div></section>
+  <div class="tuner" id="tuner" tabindex="0" role="slider" aria-label="频率尺：左右拖动或按方向键调台" aria-valuemin="0" aria-valuemax="5"><canvas id="tn" aria-hidden="true"></canvas></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="phys.js"></script>
+<script>
+const P=[['ArtPilot','艺术',88.2,0],['PhiloPilot','哲学',98.6,1],['PsychoPilot','心理学',108.4,2],['DataPilot','数据',118.0,3],['SignaPilot','符号',128.8,4],['MarketPilot','金融市场',139.7,6]],N=P.length;
+const Q=new URLSearchParams(location.search),still=Q.has('still'),reduce=still||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const F0=80,F1=148,TOL=2.2;let f=still&&Q.has('pick')?P[+Q.get('pick')][2]:84,fv=0,drag=null,dead=false;
+const $=id=>document.getElementById(id),sc=$('sc'),tn=$('tn'),cx=sc.getContext('2d'),tx=tn.getContext('2d');
+function fit(c){const d=Math.min(devicePixelRatio||1,2);c.width=Math.max(1,c.clientWidth*d);c.height=Math.max(1,c.clientHeight*d);return d}
+let D=1;function size(){D=fit(sc);fit(tn)}size();addEventListener('resize',size);
+/* 随机游走：市场频道用；每次载入固定 */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const walk=[],mkt=[];{let a=0,b=0,v=.02;for(let i=0;i<2400;i++){a+=(rnd()-.5)*.09;a*=.995;walk.push(a);v=Math.max(.008,v*.97+Math.abs(rnd()-.5)*.012);b+=(rnd()-.5)*v*4;b*=.996;mkt.push(b)}}
+const scat=[];for(let i=0;i<180;i++){const x=rnd();scat.push([x,(x-.5)*.9+(rnd()+rnd()+rnd()-1.5)*.32])}
+function wave(k,x,t){switch(k){
+ case 0:return .42*Math.sin(x*6.3+t)*Math.cos(x*2.1-t*.4)+.18*Math.sin(x*17-t*1.7);
+ case 1:return .55*Math.sin(x*3.2+t*.35);
+ case 2:{const s=Math.sin(x*41+t*6)*.22*(.4+.6*Math.sin(x*1.3+t)),sp=Math.exp(-Math.pow(((x*.9+t*.25)%2.2)-1.1,2)*90)*.75;return s+sp}
+ case 4:{let y=0;for(let n=1;n<12;n+=2)y+=Math.sin(n*(x*4.5+t))/n;return y*.5}
+ case 5:{const u=(x/6.3)*220+t*14,i=Math.floor(u)%2000,fr=u-Math.floor(u);return (walk[i]*(1-fr)+walk[i+1]*fr)*1.6}
+ case 6:{const u=(x/6.3)*240+t*10,i=Math.floor(u)%2000,fr=u-Math.floor(u);return (mkt[i]*(1-fr)+mkt[i+1]*fr)*.8}
+ default:return 0}}
+let lastK=-1,t0=performance.now();
+function station(){let best=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-f);if(d<bd){bd=d;best=i}});return[best,bd]}
+function drawScope(t,k,clar){const W=sc.width,H=sc.height,cell=Math.round(6*D),r0=cell*.5;
+ cx.fillStyle='#15219A';cx.fillRect(0,0,W,H);
+ cx.strokeStyle='rgba(244,245,255,.09)';cx.lineWidth=1;cx.beginPath();for(let i=1;i<10;i++){const x=Math.round(W*i/10)+.5;cx.moveTo(x,0);cx.lineTo(x,H)}for(let j=1;j<8;j++){const y=Math.round(H*j/8)+.5;cx.moveTo(0,y);cx.lineTo(W,y)}cx.stroke();
+ cx.strokeStyle='rgba(244,245,255,.2)';cx.beginPath();cx.moveTo(0,H/2+.5);cx.lineTo(W,H/2+.5);cx.stroke();
+ cx.fillStyle='#F4F5FF';const cols=Math.ceil(W/cell),rows=Math.ceil(H/cell),amp=H*.36,sig=H*(.012+.03*(1-clar));
+ const ys=new Float32Array(cols);for(let c=0;c<cols;c++){const x=c/cols*6.3;ys[c]=H/2-wave(k,x,t)*amp*clar+(1-clar)*(Math.random()-.5)*H*.5}
+ for(let c=0;c<cols;c++){const px=c*cell+cell/2;
+  for(let r=0;r<rows;r++){const py=r*cell+cell/2;let v=0;
+   if(k===3&&clar>0){}else{const a=c?ys[c-1]:ys[c],lo=Math.min(a,ys[c]),hi=Math.max(a,ys[c]),dy=py<lo?lo-py:py>hi?py-hi:0,d=dy/sig;v=Math.exp(-d*d)}
+   v+=(1-clar)*Math.random()*.55*Math.random();
+   if(v>.04){cx.beginPath();cx.arc(px,py,Math.min(r0,r0*Math.sqrt(v)*1.05),0,6.283);cx.fill()}}}
+ if(k===3&&clar>0){for(const [x,y] of scat){const px=x*W,py=H/2-y*amp*clar+(1-clar)*(Math.random()-.5)*H*.3;const R=cell*1.6;
+   for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){const qx=Math.round((px+a*cell)/cell)*cell+cell/2,qy=Math.round((py+b*cell)/cell)*cell+cell/2,dd=Math.hypot(qx-px,qy-py)/R;const v=Math.exp(-dd*dd*2)*clar;
+    if(v>.05){cx.beginPath();cx.arc(qx,qy,r0*Math.sqrt(v),0,6.283);cx.fill()}}}
+  cx.strokeStyle='rgba(244,245,255,.55)';cx.setLineDash([4*D,6*D]);cx.beginPath();cx.moveTo(0,H/2+.45*amp);cx.lineTo(W,H/2-.45*amp);cx.stroke();cx.setLineDash([])}}
+function drawTuner(){const W=tn.width,H=tn.height,d=W/tn.clientWidth,px=W/26;
+ tx.clearRect(0,0,W,H);tx.fillStyle='#F4F5FF';tx.strokeStyle='#F4F5FF';tx.font=(10*d)+'px "IBM Plex Mono",monospace';tx.textAlign='center';
+ const x0=W/2-(f-F0)*px;
+ for(let v=F0;v<=F1;v+=.5){const x=x0+(v-F0)*px;if(x<-20||x>W+20)continue;const big=Math.abs(v%5)<.01,mid=Math.abs(v%1)<.01;
+  tx.globalAlpha=big?.9:mid?.5:.25;tx.fillRect(Math.round(x),H*.62-(big?H*.28:mid?H*.16:H*.08),Math.max(1,d),big?H*.28:mid?H*.16:H*.08);
+  if(big){tx.globalAlpha=.6;tx.fillText(v.toFixed(0),x,H*.86)}}
+ P.forEach((p,i)=>{const x=x0+(p[2]-F0)*px;if(x<-80||x>W+80)return;tx.globalAlpha=1;tx.beginPath();tx.arc(x,H*.2,3.2*d,0,6.283);tx.fill();
+  tx.font=(10*d)+'px "IBM Plex Mono",monospace';tx.fillText(p[0].toUpperCase(),x,H*.13+(14*d)+2*d<H*.34?H*.2+14*d:H*.2+14*d)});
+ tx.globalAlpha=1;tx.fillStyle='#F4F5FF';tx.fillRect(W/2-d,H*.36,2*d,H*.64);tx.beginPath();tx.moveTo(W/2-6*d,H*.36);tx.lineTo(W/2+6*d,H*.36);tx.lineTo(W/2,H*.36+8*d);tx.fill();}
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const t=reduce?3:(now-t0)/1000;
+ f=fs.value;
+ const[k,dd]=station(),clar=Math.max(0,1-dd/TOL),cl=clar*clar*(3-2*clar);
+ drawScope(t*.9,P[k][3],cl);drawTuner();
+ const lock=cl>.82;$('rd').innerHTML='CH '+String(k+1).padStart(2,'0')+' · '+f.toFixed(1)+' MHZ · <i>'+(lock?'LOCK':'SCAN')+'</i>';
+ const id=$('id');id.style.opacity=cl.toFixed(2);if(k!==lastK){$('nm').textContent=P[k][0];$('zh').textContent=P[k][1]+' · CH '+String(k+1).padStart(2,'0');lastK=k}
+ $('go').disabled=!lock;$('tuner').setAttribute('aria-valuenow',k);$('tuner').setAttribute('aria-valuetext',P[k][0]+(lock?'，已锁定':''))}
+const tu=$('tuner'),lo=P[0][2],hi=P[N-1][2],tr=Phys.tracker();
+/* 频率是一根弹簧：拖动时 1:1 跟手，拖过两端被橡皮筋拉住；松手按速度投射，吸附到最近的频道，带一点回弹 */
+const fs=Phys.spring({value:f,response:.55,bounce:.22});
+const pxs=()=>tu.getBoundingClientRect().width/26,band=(x)=>x<lo?lo-Phys.rubber(lo-x,8):x>hi?hi+Phys.rubber(x-hi,8):x;
+let tickK=-1;function tickCheck(){const[k,dd]=station();if(k!==tickK&&dd<1.2){if(tickK>=0)Phys.tick();tickK=k}}
+function settle(vf){const proj=Math.min(hi,Math.max(lo,fs.value+Phys.project(vf*1000/1000,.994)));let best=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-proj);if(d<bd){bd=d;best=i}});
+  fs.config(.6,.24).to(P[best][2],vf)}
+tu.addEventListener('pointerdown',e=>{drag={x:e.clientX,f:fs.value};tr.reset(e.clientX,0);tu.setPointerCapture(e.pointerId);fs.set(fs.value);grip.config(.16,0).to(1)});
+tu.addEventListener('pointermove',e=>{if(!drag)return;tr.add(e.clientX,0);fs.set(band(drag.f-(e.clientX-drag.x)/pxs()));tickCheck()});
+const rel=()=>{if(!drag)return;drag=null;grip.config(.5,.45).to(0);settle(-tr.velocity().x/pxs())};
+tu.addEventListener('pointerup',rel);tu.addEventListener('pointercancel',rel);
+let wIdle=0,wRaw=null;tu.addEventListener('wheel',e=>{e.preventDefault();if(wRaw===null)wRaw=fs.value;wRaw+=(e.deltaY+e.deltaX)*.02;fs.set(band(wRaw));tickCheck();clearTimeout(wIdle);wIdle=setTimeout(()=>{wRaw=null;settle(0)},140)},{passive:false});
+tu.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'){fs.config(.5,.28).to(P[Math.min(N-1,k+1)][2]);e.preventDefault()}if(e.key==='ArrowLeft'){fs.config(.5,.28).to(P[Math.max(0,k-1)][2]);e.preventDefault()}});
+/* 按住频率尺：整条尺微微下沉 */
+const grip=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{tu.style.transform='translateY('+(v*2).toFixed(2)+'px) scale('+(1-v*.012).toFixed(4)+')'}});
+/* 示波屏开关机：竖向从一条亮线弹开；进入时收成一个点 */
+const crt=document.querySelector('.crt'),sy=Phys.spring({value:still?1:.004,response:.7,bounce:.3,onUpdate:()=>crtPut()}),sxx=Phys.spring({value:1,response:.45,bounce:0,onUpdate:()=>crtPut()});
+function crtPut(){crt.style.transform='scale('+Math.max(.004,sxx.value).toFixed(4)+','+Math.max(.004,sy.value).toFixed(4)+')'}crtPut();
+Phys.press($('go'),{scale:.94});
+$('go').addEventListener('click',()=>{const[k]=station();sy.config(.35,0).to(.004);setTimeout(()=>sxx.config(.3,0).to(.004),180);const t=$('toast');t.textContent='草图 · 这里将进入 '+P[k][0];
+ setTimeout(()=>t.classList.add('on'),600);setTimeout(()=>{t.classList.remove('on');sxx.config(.5,.2).to(1);sy.config(.7,.3).to(1)},2400)});
+/* 整页弹性：上下拉整台仪器，松手弹回 */
+const app=document.querySelector('.app');Phys.elastic({axis:'y',scale:.35,skip:e=>!!(e.target.closest&&e.target.closest('.tuner')),onOffset:v=>app.style.transform='translateY('+v.toFixed(2)+'px)'});
+/* 开场：示波屏弹开，频率从左端带惯性扫到第一个频道 */
+if(!still){setTimeout(()=>sy.to(1),300);if(!reduce){fs.set(82);setTimeout(()=>fs.config(1.5,.16).to(P[0][2]),350)}}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>欧普 · Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Space+Mono:wght@400&family=Noto+Sans+SC:wght@500;900&display=swap">
+<style>
+/* 只有黑白：每个面板一种光学图案（赖利、瓦萨雷里、莫尔纳），鼠标是一块透镜；宽度、透镜、越界全是弹簧 */
+:root{--k:#0A0A0A;--w:#F6F5F1;--disp:"Archivo",system-ui,sans-serif;--mono:"Space Mono",ui-monospace,monospace;--zh:"Noto Sans SC",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--w);color:var(--k);font-family:var(--zh);overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#strip{position:fixed;inset:0;will-change:transform}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mark{position:fixed;z-index:3;top:calc(env(safe-area-inset-top,0px) + 18px);left:max(18px,env(safe-area-inset-left,0px));background:var(--w);padding:10px 14px 9px;pointer-events:none}
+.mark b{display:block;font:900 clamp(30px,4.4vw,64px)/.86 var(--disp);font-stretch:62%;letter-spacing:.01em;text-transform:uppercase}
+.mark span{display:block;margin-top:6px;font:400 10px/1 var(--mono);letter-spacing:.18em}
+.tabs{position:absolute;inset:0;z-index:2}
+.tabs a{position:absolute;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));text-decoration:none;color:var(--k);outline:none}
+.tabs a span{background:var(--w);padding:7px 9px 6px;font:400 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;transition:background .3s,color .3s}
+.tabs a.on span{background:var(--k);color:var(--w)}
+.tabs a:focus-visible span{outline:2px solid var(--k);outline-offset:2px}
+.big{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 18px);background:var(--k);color:var(--w);padding:12px 16px 10px;text-align:right;pointer-events:none;
+  transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+.big.off{opacity:0;transform:translateY(-8px)}
+.big b{display:block;font:900 clamp(30px,4.6vw,66px)/1 var(--zh);letter-spacing:.04em}
+.big span{display:block;margin-top:6px;font:400 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.toast{pointer-events:none;position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.35s;background:var(--w);color:var(--k);font:400 12px/1 var(--mono);letter-spacing:.14em;padding:13px 16px;white-space:nowrap;border:2px solid var(--k)}
+.toast.on{opacity:1}
+@media (orientation:portrait){.tabs a{align-items:center;justify-content:flex-end;padding:0 max(14px,env(safe-area-inset-right,0px)) 0 0}.big{top:auto;bottom:calc(18px + env(safe-area-inset-bottom,0px));left:max(18px,env(safe-area-inset-left,0px));right:auto;text-align:left}}
+</style>
+</head>
+<body>
+<div id="strip"><canvas id="c" aria-hidden="true"></canvas>
+<div class="mark"><b>Pilot</b></div>
+<div class="big off" id="big"><b id="bz"></b><span id="be"></span></div>
+<nav class="tabs" id="tabs" aria-label="Pilot"></nav></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="phys.js"></script>
+<script>
+const P=[['ArtPilot','艺术'],['PhiloPilot','哲学'],['PsychoPilot','心理学'],['DataPilot','数据'],['SignaPilot','符号'],['MarketPilot','金融市场']],N=P.length;
+const Q=new URLSearchParams(location.search),still=Q.has('still'),reduce=still||matchMedia('(prefers-reduced-motion: reduce)').matches,touch=matchMedia('(hover: none)').matches;
+const nav=document.getElementById('tabs');
+P.forEach((p,i)=>{const a=document.createElement('a');a.href='#';a.dataset.i=i;a.innerHTML='<span>'+p[0]+'</span>';nav.appendChild(a)});
+const tabs=[...nav.children];let cur=-1,sel=-1,mx=-9,my=-9;
+/* 每个面板的宽度权重各是一根弹簧：换选中时相邻面板被挤开、略微过冲再回位 */
+const W=P.map(()=>Phys.spring({value:1,response:.55,bounce:.3}));
+const lens=Phys.spring({value:0,response:.5,bounce:.1}),squeeze=Phys.spring({value:0,response:.3,bounce:.5});
+function setW(){P.forEach((_,i)=>{let w=cur<0?1:(i===cur?2.6:.8);if(sel>=0)w=i===sel?40:.05;if(i===cur)w*=1-squeeze.target*.18;W[i].to(w)})}
+function pick(i,tick){if(i===cur)return;cur=i;tabs.forEach((a,k)=>a.classList.toggle('on',k===i));setW();if(tick)Phys.tick();const b=document.getElementById('big');
+  if(i<0){b.classList.add('off');return}document.getElementById('bz').textContent=P[i][1];document.getElementById('be').textContent=P[i][0];b.classList.remove('off')}
+let scrub=false,moved=false;
+tabs.forEach(a=>{const i=+a.dataset.i;a.addEventListener('mouseenter',()=>!touch&&pick(i));a.addEventListener('focus',()=>pick(i));
+  a.addEventListener('click',e=>{e.preventDefault();if(moved){moved=false;return}if(touch&&cur!==i){pick(i,true);return}go(i)})});
+nav.addEventListener('mouseleave',()=>{if(!touch)pick(-1);lens.to(0)});
+/* 按下：选中面板被压窄、透镜加深；松手弹回 */
+addEventListener('pointerdown',e=>{mx=e.clientX;my=innerHeight-e.clientY;lens.to(1.6);squeeze.config(.18,0).to(1);setW();if(e.pointerType!=='mouse'){scrub=true;moved=false}});
+addEventListener('pointerup',()=>{scrub=false;lens.config(.6,.35).to(touch?0:1);squeeze.config(.5,.5).to(0);setW()});
+addEventListener('pointermove',e=>{mx=e.clientX;my=innerHeight-e.clientY;if(e.pointerType==='mouse'&&lens.target<1)lens.config(.5,.1).to(1);
+  if(scrub){const el=document.elementFromPoint(e.clientX,e.clientY),a=el&&el.closest('.tabs a');if(a&&+a.dataset.i!==cur){moved=true;pick(+a.dataset.i,true)}}});
+function go(i){pick(i);sel=i;setW();const t=document.getElementById('toast');t.textContent='草图 · 这里将进入 '+P[i][0];setTimeout(()=>t.classList.add('on'),650);setTimeout(()=>{t.classList.remove('on');sel=-1;setW()},2500)}
+/* 整条面板带的橡皮筋：滚轮或拖到头时整条被拉开，露出纸色，松手弹回 */
+const strip=document.getElementById('strip');
+Phys.elastic({axis:'x',scale:.35,skip:e=>e.type==='pointerdown'&&scrub,onOffset:v=>{const vert=innerHeight>innerWidth;strip.style.transform=vert?'translateY('+v.toFixed(2)+'px)':'translateX('+v.toFixed(2)+'px)'}});
+const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false});
+const fs=`#version 300 es
+precision highp float;out vec4 o;
+uniform vec2 R;uniform float T,uV,uL,uI;uniform vec2 uM;uniform float uA[7];
+float aa(float v){float w=fwidth(v);return smoothstep(-w,w,v);}
+float pat(int i,vec2 p,float t){
+ if(i==0){float r=length(p);return sin(r*58.-t*1.6);}
+ if(i==1){float a=atan(p.y,p.x);float r=length(p);return sin(a*28.+r*6.*sin(t*.4));}
+ if(i==2){vec2 q=p+.06*normalize(p+1e-4)*sin(length(p)*9.-t*1.8);vec2 c=sin(q*34.);return c.x*c.y;}
+ if(i==3){vec2 g=fract(p*16.)-.5;float rad=.18+.17*sin(p.x*3.+p.y*4.-t*.9);return rad-length(g);}
+ if(i==4){return sin((p.y+.045*sin(p.x*9.+t*1.3)+.02*sin(p.x*23.-t))*70.);}
+ if(i==5){float row=floor(p.y*9.);return sin((p.x+p.y)*52.+row*1.7+t*(.6+mod(row,3.)*.3));}
+ float th=.5+.45*sin(p.x*2.3+t*.5)*sin(p.x*5.1-t*.3);return sin(p.x*90.)-(th*2.-1.)*.92;}
+void main(){vec2 f=gl_FragCoord.xy;
+ vec2 m=uM;vec2 d=f-m;float r2=dot(d,d)/(min(R.x,R.y)*min(R.x,R.y)*.045);f=m+d*(1.-.32*uL*exp(-r2));
+ vec2 uv=f/R;float a=mix(uv.x,1.-uv.y,uV),b=mix(uv.y,uv.x,uV);
+ int idx=0;float s0=0.,s1=0.;
+ for(int k=0;k<6;k++){if(a>=uA[k]&&a<uA[k+1]){idx=k;s0=uA[k];s1=uA[k+1];}}
+ if(idx==5)idx=6;
+ float span=s1-s0;float ca=(a-(s0+s1)*.5);
+ float asp=uV>.5?R.x/R.y:R.y/R.x;
+ vec2 p=uV>.5?vec2((b-.5),ca*R.y/R.x):vec2(ca*R.x/R.y,(b-.5));
+ p.x*=1.;float v=aa(pat(idx,p,T));
+ float gap=min(a-s0,s1-a)*(uV>.5?R.y:R.x);float sep=smoothstep(2.,3.5,gap);
+ float rev=smoothstep(0.,1.,clamp(uI*2.4-float(idx>5?5:idx)*.24,0.,1.));
+ float wipe=step(b,rev*1.02);
+ v=mix(1.,v,wipe);
+ o=vec4(vec3(mix(.04,.965,v*sep+ (1.-sep)*0.)),1.);}`;
+if(gl){
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));return x}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const U=k=>gl.getUniformLocation(pr,k),uR=U('R'),uT=U('T'),uV=U('uV'),uL=U('uL'),uI=U('uI'),uM=U('uM'),uA=U('uA');
+function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);gl.viewport(0,0,cv.width,cv.height)}size();addEventListener('resize',size);
+const t0=performance.now();if(still&&Q.has('pick')){pick(+Q.get('pick'));W.forEach(w=>w.set(w.target))}
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const el=(now-t0)/1000,t=reduce?6:el,vert=innerHeight>innerWidth?1:0;
+  const wt=W.map(w=>Math.max(.02,w.value)),tot=wt.reduce((a,b)=>a+b,0);let s=0;const A=[0];
+  wt.forEach((w,i)=>{const sp=w/tot,a=tabs[i].style;if(vert){a.left='0';a.right='0';a.width='';a.top=(s*100)+'%';a.height=(sp*100)+'%'}else{a.top='0';a.bottom='0';a.height='';a.left=(s*100)+'%';a.width=(sp*100)+'%'}s+=sp;A.push(s)});
+  const d=cv.width/innerWidth;
+  gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,t);gl.uniform1f(uV,vert);gl.uniform1f(uL,Math.max(0,lens.value));gl.uniform1f(uI,reduce?1:Math.min(1,el/2.2));
+  gl.uniform2f(uM,mx*d,my*d);gl.uniform1fv(uA,new Float32Array(A));gl.drawArrays(gl.TRIANGLES,0,3)}
+requestAnimationFrame(frame)}
+</script>
+</body>
+</html>

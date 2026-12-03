@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>大画 · Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=Noto+Sans+SC:wght@400;500&display=swap">
+<style>
+/* 一面展墙挂几幅大画（阿夫·克林特的配色、至上主义的几何、阿尔伯斯的方块），横向走过；每幅画会生长。拖动、惯性、吸附、越界全是弹簧 */
+:root{--wall:#DFDDD7;--ink:#1C1B1F;--ink2:#6E6B66;--sans:"Instrument Sans",system-ui,sans-serif;--zh:"Noto Sans SC",system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--wall);color:var(--ink);font-family:var(--sans);overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.top{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:baseline;
+  padding:calc(env(safe-area-inset-top,0px) + 22px) max(24px,env(safe-area-inset-right,0px)) 0 max(24px,env(safe-area-inset-left,0px))}
+.top h1{margin:0;font:600 22px/1 var(--sans);font-stretch:85%;letter-spacing:-.01em}
+.top .ct{font:500 13px/1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--ink2)}
+.top .ct b{color:var(--ink);font-weight:600}
+.hall{position:fixed;inset:0;overflow:hidden;outline:none;cursor:grab}
+.hall.grab{cursor:grabbing}
+.track{position:absolute;top:0;bottom:0;left:0;display:flex;align-items:center;gap:clamp(48px,7vw,120px);will-change:transform}
+.work{flex:0 0 auto;display:flex;flex-direction:column;gap:16px;min-width:0}
+.work a{display:block;position:relative;height:66vh;aspect-ratio:3/4;max-width:100%;box-shadow:0 30px 50px -30px rgba(30,28,24,.45),0 2px 4px rgba(30,28,24,.12);outline:none;-webkit-user-drag:none}
+.work a:focus-visible{outline:2px solid var(--ink);outline-offset:6px}
+.work canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.label{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:3px;font:400 12px/1.35 var(--sans);color:var(--ink2);max-width:28ch}
+.label .no{grid-row:1/3;font:500 12px/1.35 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.label b{font:600 15px/1.2 var(--sans);color:var(--ink);letter-spacing:-.005em}
+.label i{font-style:normal;font-family:var(--zh)}
+.nav{position:fixed;z-index:3;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);right:max(24px,env(safe-area-inset-right,0px));display:flex;gap:8px}
+.nav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);background:transparent;color:var(--ink);font:500 16px/1 var(--sans);cursor:pointer}
+.nav button:hover{background:var(--ink);color:var(--wall)}
+.nav button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.flood{position:fixed;inset:0;z-index:6;pointer-events:none;clip-path:circle(0 at 50% 50%)}
+.toast{pointer-events:none;position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.4s;font:500 13px/1 var(--sans);letter-spacing:.06em;background:var(--wall);color:var(--ink);padding:13px 18px;white-space:nowrap}
+.toast.on{opacity:1}
+@media (max-width:640px){.work a{height:auto;width:76vw}.label{max-width:76vw}}
+</style>
+</head>
+<body>
+<header class="top"><h1>Pilot</h1><div class="ct" id="ct"><b>01</b> / 06</div></header>
+<main class="hall" id="hall" tabindex="0" aria-label="Pilot"><div class="track" id="track"></div></main>
+<div class="nav"><button id="prev" aria-label="上一幅">←</button><button id="next" aria-label="下一幅">→</button></div>
+<div class="flood" id="flood"></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="phys.js"></script>
+<script>
+const C={pink:'#E8A3B4',orange:'#EC873B',yellow:'#F0CF5E',lilac:'#C7B7E3',blue:'#28358C',white:'#F5F0E4',black:'#1C1B1F',sage:'#7EA28F',red:'#CF4E3C',teal:'#3B8C8C'};
+const P=[['ArtPilot','艺术',C.pink],['PhiloPilot','哲学',C.blue],['PsychoPilot','心理学',C.orange],['DataPilot','数据',C.lilac],['SignaPilot','符号',C.yellow],['MarketPilot','金融市场',C.red]],N=P.length;
+const Q=new URLSearchParams(location.search),still=Q.has('still'),reduce=still||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hall=document.getElementById('hall'),track=document.getElementById('track');
+/* 孔版颗粒：一张固定的噪点图，叠在每幅画上 */
+const grain=document.createElement('canvas');grain.width=grain.height=256;{const g=grain.getContext('2d'),im=g.createImageData(256,256);for(let i=0;i<im.data.length;i+=4){const v=Math.random()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=40}g.putImageData(im,0,0)}
+const E=x=>x<0?0:x>1?1:1-Math.pow(1-x,3);
+/* 每幅画：ctx、宽、高、生长 g（0–1）、时间 t、悬停 h */
+const PAINT=[
+ (c,w,h,g,t,hv)=>{const cx=w/2,cy=h*.46,R=w*.36;for(let ring=0;ring<3;ring++){const n=[8,8,12][ring],rr=R*[1,.66,.36][ring]*E(g*1.4-ring*.25),col=[C.orange,C.yellow,C.white][ring];
+   for(let i=0;i<n;i++){const a=i/n*6.283+t*.05*(ring%2?-1:1)+hv*.3;c.save();c.translate(cx,cy);c.rotate(a);c.fillStyle=col;c.beginPath();c.ellipse(0,-rr*.55,rr*.2,rr*.5,0,0,6.283);c.fill();c.restore()}}
+   c.fillStyle=C.blue;c.beginPath();c.arc(cx,cy,R*.12*E(g*2-1),0,6.283);c.fill();c.fillStyle=C.black;c.fillRect(w*.1,h*.86,w*.8*E(g),2)},
+ (c,w,h,g,t,hv)=>{const r=w*.27,dx=r*.62*E(g)*(1+.06*Math.sin(t*.4)+hv*.1);c.globalCompositeOperation='source-over';
+   c.fillStyle=C.yellow;c.beginPath();c.arc(w/2-dx,h*.44,r,0,6.283);c.fill();c.fillStyle=C.white;c.beginPath();c.arc(w/2+dx,h*.44,r,0,6.283);c.fill();
+   c.save();c.beginPath();c.arc(w/2-dx,h*.44,r,0,6.283);c.clip();c.fillStyle=C.pink;c.beginPath();c.arc(w/2+dx,h*.44,r,0,6.283);c.fill();c.restore();
+   c.fillStyle=C.white;c.fillRect(w*.12,h*.76,w*.76*E(g*1.3-.2),3);c.fillStyle=C.yellow;for(let i=0;i<5;i++){c.beginPath();c.arc(w*(.2+i*.15),h*.86,w*.012*E(g*2-1),0,6.283);c.fill()}},
+ (c,w,h,g,t,hv)=>{const cx=w/2,cy=h*.47,turns=4.2*E(g),N=420;c.lineCap='round';
+   for(let i=1;i<N*turns/4.2;i++){const a0=(i-1)/N*4.2*6.283,a1=i/N*4.2*6.283,r0=w*.0175*a0/1.4,r1=w*.0175*a1/1.4,sp=t*.12+hv*.6;
+    c.strokeStyle=(Math.floor(a1/6.283)%2)?C.blue:C.pink;c.lineWidth=w*.036;c.beginPath();c.moveTo(cx+Math.cos(a0+sp)*r0,cy+Math.sin(a0+sp)*r0);c.lineTo(cx+Math.cos(a1+sp)*r1,cy+Math.sin(a1+sp)*r1);c.stroke()}
+   c.fillStyle=C.white;c.beginPath();c.arc(cx,cy,w*.03,0,6.283);c.fill()},
+ (c,w,h,g,t,hv)=>{const n=6,m=8,cs=w*.8/n,ox=w*.1,oy=h*.14,cols=[C.yellow,C.blue,C.white,C.pink];
+   for(let i=0;i<n;i++)for(let j=0;j<m;j++){const k=i+j,v=.5+.5*Math.sin(i*.9+j*.7-t*.6-hv*2),gr=E(g*2.2-k*.09);c.fillStyle=cols[(i*3+j)%4];c.beginPath();c.arc(ox+cs*(i+.5),oy+cs*(j+.5),cs*.42*(.25+.75*v)*gr,0,6.283);c.fill()}},
+ (c,w,h,g,t,hv)=>{const cx=w/2,cy=h*.78,cols=[C.blue,C.white,C.red,C.lilac,C.orange,C.white,C.blue];
+   for(let i=cols.length-1;i>=0;i--){const r=w*(.1+i*.06)*(1+.015*Math.sin(t*1.2-i*.7+hv*3))*E(g*1.6-i*.08);c.fillStyle=cols[i];c.beginPath();c.arc(cx,cy,Math.max(0,r),Math.PI,0);c.fill()}
+   c.fillStyle=C.black;c.fillRect(w*.08,cy,w*.84,2)},
+ (c,w,h,g,t,hv)=>{const bars=[[.14,.30,.7,.06,C.black,-.18],[.22,.43,.5,.035,C.white,-.18],[.18,.52,.62,.05,C.blue,-.18],[.30,.62,.36,.03,C.black,-.18],[.12,.70,.24,.022,C.yellow,-.18]];
+   c.fillStyle=C.black;c.beginPath();c.arc(w*.7,h*.22,w*.1*E(g*1.6),0,6.283);c.fill();
+   bars.forEach(([x,y,l,th,col,a],i)=>{const e=E(g*1.8-i*.12);c.save();c.translate(w*x,h*y+Math.sin(t*.5+i)*h*.004*(1+hv*3));c.rotate(a);c.fillStyle=col;c.fillRect(0,0,w*l*e,w*th);c.restore()})}
+];
+const works=P.map((p,i)=>{const fig=document.createElement('figure');fig.className='work';fig.style.margin='0';
+  fig.innerHTML='<a href="#" data-i="'+i+'" aria-label="'+p[0]+'，'+p[1]+'"><canvas></canvas></a><figcaption class="label"><span class="no">No.'+(i+1)+'</span><b>'+p[0]+'</b><span><i>'+p[1]+'</i></span></figcaption>';
+  track.appendChild(fig);const a=fig.querySelector('a'),cv=fig.querySelector('canvas');return{a,cv,ctx:cv.getContext('2d'),g:still?1:.3,gT:still?1:.3,h:0,hT:0,i}});
+function size(){const d=Math.min(devicePixelRatio||1,2);works.forEach(w=>{w.cv.width=Math.round(w.cv.clientWidth*d);w.cv.height=Math.round(w.cv.clientHeight*d)})}size();addEventListener('resize',size);
+const io=new IntersectionObserver(es=>es.forEach(e=>{const w=works[+e.target.dataset.i];if(e.isIntersecting&&e.intersectionRatio>.5)w.gT=1}),{root:hall,threshold:[.5]});
+/* 每幅画：悬停/聚焦时上浮（弹簧），按下时缩小、松手回弹 */
+works.forEach(w=>{io.observe(w.a);w.lift=Phys.spring({value:0,response:.5,bounce:.35,onUpdate:v=>w.a.style.transform='translateY('+(-v*8).toFixed(2)+'px)'});
+  Phys.press(w.a,{scale:.965});
+  w.a.addEventListener('mouseenter',()=>{w.hT=1;w.lift.to(1)});w.a.addEventListener('mouseleave',()=>{w.hT=0;w.lift.to(0)});w.a.addEventListener('focus',()=>{w.hT=1;w.lift.to(1)});w.a.addEventListener('blur',()=>{w.hT=0;w.lift.to(0)});
+  w.a.addEventListener('click',e=>{e.preventDefault();if(dragged){dragged=false;return}const c=cur();if(c!==w.i){to(w.i);return}go(w.i,e)})});
+/* 进入：画的颜色从点击处以弹簧半径涨满全屏 */
+const fl=document.getElementById('flood');let fx=0,fy=0;const fr=Phys.spring({value:0,response:.9,bounce:.08,onUpdate:v=>fl.style.clipPath='circle('+Math.max(0,v).toFixed(1)+'px at '+fx+'px '+fy+'px)'});
+function go(i,e){const r=works[i].a.getBoundingClientRect();fx=e&&e.clientX?e.clientX:r.left+r.width/2;fy=e&&e.clientY?e.clientY:r.top+r.height/2;
+  fl.style.background=P[i][2];fr.set(0);fr.config(.9,.08).to(Math.hypot(innerWidth,innerHeight)*1.05);
+  const t=document.getElementById('toast');t.textContent='草图 · 这里将进入 '+P[i][0];setTimeout(()=>t.classList.add('on'),800);
+  setTimeout(()=>{t.classList.remove('on');fr.config(.6,0).to(0)},2600)}
+/* 展墙：一根弹簧控制横向位置。拖动 1:1 跟手（鼠标也能拖），两端越界被橡皮筋拉住；松手按速度投射，吸附到最近一幅 */
+const xs=Phys.spring({value:0,response:.55,bounce:.12,onUpdate:v=>{track.style.transform='translate3d('+v.toFixed(2)+'px,0,0)';count()}});
+const stops=()=>works.map(w=>{const f=w.a.parentElement;return hall.clientWidth/2-(f.offsetLeft+f.offsetWidth/2)});
+const band=x=>{const S=stops(),mx=S[0],mn=S[S.length-1],d=hall.clientWidth*.5;return x>mx?mx+Phys.rubber(x-mx,d):x<mn?mn-Phys.rubber(mn-x,d):x};
+function cur(v=xs.value){const S=stops();let b=0,bd=1e9;S.forEach((s,i)=>{const d=Math.abs(s-v);if(d<bd){bd=d;b=i}});return b}
+let lastC=-1;function count(){const c=cur();if(c!==lastC){if(lastC>=0)Phys.tick();lastC=c;document.getElementById('ct').innerHTML='<b>'+String(c+1).padStart(2,'0')+'</b> / '+String(N).padStart(2,'0')}}
+function to(i,v){i=Math.max(0,Math.min(N-1,i));xs.config(.55,.12).to(stops()[i],v)}
+function settle(v){const S=stops(),proj=xs.value+Phys.project(v,.996);let i=cur(proj);const c=cur();if(Math.abs(i-c)>2)i=c+Math.sign(i-c)*2;to(i,v)}
+const tr=Phys.tracker();let drag=null,dragged=false;
+hall.addEventListener('pointerdown',e=>{if(e.button)return;drag={x:e.clientX,b:xs.value};tr.reset(e.clientX,0);xs.set(xs.value);dragged=false});
+addEventListener('pointermove',e=>{if(!drag)return;tr.add(e.clientX,0);const dx=e.clientX-drag.x;if(Math.abs(dx)>6&&!dragged){dragged=true;hall.classList.add('grab')}if(dragged)xs.set(band(drag.b+dx))});
+const rel=()=>{if(!drag)return;drag=null;hall.classList.remove('grab');if(dragged)settle(tr.velocity().x);else if(xs.value!==xs.target)settle(0)};
+addEventListener('pointerup',rel);addEventListener('pointercancel',rel);
+let wRaw=null,wIdle=0;hall.addEventListener('wheel',e=>{e.preventDefault();if(wRaw===null)wRaw=xs.value;const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+  wRaw-=d*(e.deltaMode===1?16:1);const S=stops();wRaw=Math.max(S[S.length-1]-hall.clientWidth*.6,Math.min(S[0]+hall.clientWidth*.6,wRaw));xs.set(band(wRaw));clearTimeout(wIdle);wIdle=setTimeout(()=>{wRaw=null;settle(0)},120)},{passive:false});
+document.getElementById('prev').onclick=()=>to(cur()-1);document.getElementById('next').onclick=()=>to(cur()+1);
+['prev','next'].forEach(id=>Phys.press(document.getElementById(id),{scale:.88}));
+hall.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){to(cur()+1);e.preventDefault()}if(e.key==='ArrowLeft'){to(cur()-1);e.preventDefault()}});
+addEventListener('resize',()=>xs.set(stops()[cur()]));
+requestAnimationFrame(()=>{const p=still&&Q.has('pick')?Math.max(0,Math.min(N-1,+Q.get('pick'))):0;if(still||Phys.reduce)xs.set(stops()[p]);else{xs.set(stops()[0]+hall.clientWidth*.35);to(0)}});
+const t0=performance.now();
+function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const t=reduce?4:(now-t0)/1000;
+  works.forEach((w,i)=>{const r=w.a.getBoundingClientRect();if(r.right<-50||r.left>innerWidth+50)return;
+    w.g+=(w.gT-w.g)*(reduce?1:.018);w.h+=(w.hT-w.h)*.06;const c=w.ctx,W=w.cv.width,H=w.cv.height;
+    c.globalAlpha=1;c.globalCompositeOperation='source-over';c.fillStyle=P[i][2];c.fillRect(0,0,W,H);
+    /* 套色错位：先用深一点的墨在偏移处印一遍，再印正色 */
+    c.save();c.globalAlpha=.16;c.translate(W*.004,H*.003);c.filter='brightness(.35)';PAINT[i](c,W,H,w.g,t,w.h);c.restore();c.filter='none';
+    c.globalAlpha=.94;PAINT[i](c,W,H,w.g,t,w.h);c.globalAlpha=1;
+    c.globalCompositeOperation='multiply';c.fillStyle=c.createPattern(grain,'repeat');c.fillRect(0,0,W,H);c.globalCompositeOperation='source-over'})}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

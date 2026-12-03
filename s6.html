@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>祭坛画 · Pilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=IBM+Plex+Mono:wght@400&family=Noto+Serif+SC:wght@400;600&display=swap">
+<style>
+/* 真古典油画 + 干净的现代版式：画在右边，左缘化成网点溶进纸面；换画时用网点一格格翻过去 */
+:root{--paper:#F1ECE2;--ink:#17120D;--mute:#6E655A;--gold:#A27C45;--line:#D9D0C1;
+  --serif:"Cormorant Garamond","Noto Serif SC",Georgia,serif;--zh:"Noto Serif SC",serif;--mono:"IBM Plex Mono",ui-monospace,monospace;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--zh);overscroll-behavior:none}
+body{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.copy,.list{will-change:transform}
+#stage{position:fixed;top:0;right:0;width:60vw;height:100%;will-change:transform}
+#stage canvas,#stage .fb{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage .fb{background:center/cover no-repeat;display:none}
+.top{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:baseline;
+  padding:calc(env(safe-area-inset-top,0px) + 22px) max(28px,env(safe-area-inset-right,0px)) 0 max(28px,env(safe-area-inset-left,0px));pointer-events:none}
+.copy{position:fixed;z-index:2;left:max(28px,env(safe-area-inset-left,0px));top:17vh;max-width:58vw;pointer-events:none}
+h1{margin:0;font:400 clamp(54px,7.4vw,118px)/.92 var(--serif);letter-spacing:-.015em}
+h1 em{font-style:italic;font-weight:400;color:var(--gold)}
+h1 .ln{display:block;overflow:hidden;padding-bottom:.06em}
+h1 .ln>span{display:inline-block;transform:translateY(105%);transition:transform 1.2s cubic-bezier(.2,.8,.1,1)}
+body.ready h1 .ln>span{transform:none}
+body.ready h1 .ln:nth-child(2)>span{transition-delay:.12s}
+.list{position:fixed;z-index:3;left:max(28px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 26px);width:min(34vw,420px);margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.list li{opacity:0;transition:opacity .7s}
+body.ready .list li{opacity:1}
+.list li.ind{position:absolute;left:0;right:0;top:0;height:1px;background:var(--ink);transform-origin:left;pointer-events:none;opacity:1}
+.list a{display:grid;grid-template-columns:38px 1fr auto;align-items:baseline;gap:6px;padding:9px 0 8px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);outline:none;position:relative}
+.list .n{font:400 10.5px/1 var(--mono);letter-spacing:.12em;color:var(--gold)}
+.list .t{font:500 25px/1 var(--serif);display:inline-block}
+.list a.on .t{font-style:italic}
+.list .z{font:400 13px/1 var(--zh);letter-spacing:.12em;color:var(--mute)}
+.list a:focus-visible .t{text-decoration:underline;text-underline-offset:5px}
+.plate{position:fixed;z-index:3;right:max(24px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 24px);background:var(--paper);padding:11px 14px 10px;max-width:min(40vw,400px);
+  transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1)}
+.plate.off{opacity:0;transform:translateY(6px)}
+.plate b{display:block;font:400 10px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:7px}
+.plate span{display:block;font:italic 400 18px/1.2 var(--serif)}
+.plate small{display:block;margin-top:4px;font:400 10px/1.3 var(--mono);letter-spacing:.08em;color:var(--mute)}
+.toast{pointer-events:none;position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);opacity:0;transition:.4s;background:var(--paper);color:var(--ink);font:italic 400 22px/1 var(--serif);padding:16px 22px;white-space:nowrap}
+.toast.on{opacity:1}
+@media (max-width:760px){
+  #stage{width:100%;height:47%;top:0}
+  .copy{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 284px);left:20px;max-width:none}
+  h1{font-size:clamp(40px,12vw,56px)}
+  .list{left:20px;right:20px;width:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+  .list a{grid-template-columns:30px 1fr auto;padding:7px 0 6px}
+  .list .t{font-size:21px}
+  .list .z{font-size:12px}
+  .plate{right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);bottom:auto;max-width:72vw;padding:8px 11px 7px}
+  .plate span{font-size:15px}.plate b{margin-bottom:5px}
+}
+@media (max-width:760px) and (max-height:700px){.copy{bottom:calc(env(safe-area-inset-bottom,0px) + 238px)}}
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"><canvas id="c"></canvas><div class="fb" id="fb"></div></div>
+<div class="copy">
+  <h1><span class="ln"><span>Pilot</span></span><span class="ln"><span><em>universe</em></span></span></h1>
+</div>
+<ul class="list" id="list" aria-label="Pilot"><li class="ind" id="ind" aria-hidden="true"></li></ul>
+<div class="plate" id="plate"><b id="pn"></b><span id="pt"></span><small id="pa"></small></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="phys.js"></script>
+<script>
+/* 画作都来自 Wikimedia Commons，标注为公有领域；f 是取景中心（0–1），m / mm 是桌面 / 手机在铺满基础上再放大的倍数 */
+const ART=[
+ {k:'ArtPilot',z:'艺术',img:'adam',t:'The Creation of Adam',a:'Michelangelo · c. 1511',f:[.33,.44],fm:[.385,.44],m:1.25,mm:1.7},
+ {k:'PhiloPilot',z:'哲学',img:'philosopher',t:'Philosopher in Meditation',a:'Rembrandt · 1632',f:[.5,.55],m:1.1,mm:1.5},
+ {k:'PsychoPilot',z:'心理学',img:'narcissus',t:'Narcissus',a:'Caravaggio · c. 1600',f:[.42,.5],m:1.05,mm:1.15},
+ {k:'DataPilot',z:'数据',img:'astronomer',t:'The Astronomer',a:'Johannes Vermeer · c. 1668',f:[.48,.52],m:1.15,mm:1.4},
+ {k:'SignaPilot',z:'符号',img:'lute',t:'The Lute Player',a:'Caravaggio · c. 1600',f:[.56,.48],m:1.15,mm:1.3},
+ {k:'MarketPilot',z:'金融市场',img:'matthew',t:'The Calling of Saint Matthew',a:'Caravaggio · c. 1599–1600',f:[.5,.55],m:1.15,mm:1.3}];
+const HOME={img:'june',t:'Flaming June',a:'Frederic Leighton · 1895',f:[.5,.5],m:1.02,mm:1.25};
+const RN=['I','II','III','IV','V','VI'],N=ART.length;
+const Q=new URLSearchParams(location.search),still=Q.has('still'),reduce=still||matchMedia('(prefers-reduced-motion: reduce)').matches,touch=matchMedia('(hover: none)').matches;
+const list=document.getElementById('list');
+ART.forEach((p,i)=>{const li=document.createElement('li');li.style.transitionDelay=(.45+i*.06)+'s';
+  li.innerHTML='<a href="#" data-i="'+i+'"><span class="n">'+RN[i]+'</span><span class="t">'+p.k+'</span><span class="z">'+p.z+'</span></a>';list.appendChild(li)});
+const links=[...list.querySelectorAll('a')],ind=document.getElementById('ind');
+/* 每行名字：选中时右移（弹簧），按下时缩小回弹；底下那条线跟着选中项弹过去 */
+const TX=links.map(a=>{const t=a.querySelector('.t');Phys.press(a,{scale:.975});return Phys.spring({value:0,response:.42,bounce:.35,onUpdate:v=>t.style.transform='translateX('+v.toFixed(2)+'px)'})});
+const iy=Phys.spring({response:.4,bounce:.22,onUpdate:()=>indPut()}),iw=Phys.spring({value:0,response:.45,bounce:.15,onUpdate:()=>indPut()});
+function indPut(){const st=Math.min(1,Math.abs(iy.velocity)/2500);ind.style.transform='translateY('+iy.value.toFixed(2)+'px) scaleX('+Math.max(0,iw.value*(1-st*.35)).toFixed(4)+')'}
+const rowB=i=>{const a=links[i];return a.parentElement.offsetTop+a.offsetHeight-1};
+let cur=-2,entering=false,show=()=>{},scrub=false,scrubbed=false;
+function plate(p,i){const el=document.getElementById('plate');el.classList.add('off');
+  setTimeout(()=>{document.getElementById('pn').textContent=i<0?'':RN[i]+' · '+ART[i].k;document.getElementById('pn').style.display=i<0?'none':'';document.getElementById('pt').textContent=p.t;
+    document.getElementById('pa').textContent=p.a+' · 公有领域';el.classList.remove('off')},reduce?0:260)}
+function pick(i,tick){if(i===cur)return;const was=cur;cur=i;links.forEach((a,k)=>{a.classList.toggle('on',k===i);TX[k].to(k===i?10:0)});
+  if(i>=0){if(was<0)iy.set(rowB(i));else iy.to(rowB(i));iw.to(1);if(tick)Phys.tick()}else iw.to(0);
+  const p=i<0?HOME:ART[i];plate(p,i);show(p)}
+links.forEach(a=>{const i=+a.dataset.i;
+  a.addEventListener('mouseenter',()=>!touch&&pick(i));a.addEventListener('focus',()=>pick(i));
+  a.addEventListener('click',e=>{e.preventDefault();if(scrubbed){scrubbed=false;return}if(touch&&cur!==i){pick(i,true);return}go(i)})});
+list.addEventListener('mouseleave',()=>{if(!touch&&!entering)pick(-1)});
+/* 进入：画面以弹簧铺满全屏（桌面向左展开，手机向下展开） */
+const st=document.getElementById('stage'),mob=()=>innerWidth<=760;
+const grow=Phys.spring({value:0,response:.8,bounce:.12,onUpdate:v=>{if(mob()){st.style.width='';st.style.height=(47+53*v).toFixed(3)+'%'}else{st.style.height='';st.style.width=(60+40*v).toFixed(3)+'vw'}}});
+function go(i){pick(i);entering=true;grow.config(.8,.12).to(1);const t=document.getElementById('toast');t.textContent='草图 · 这里将进入 '+ART[i].k;
+  setTimeout(()=>t.classList.add('on'),900);setTimeout(()=>{t.classList.remove('on');grow.config(.7,.1).to(0);entering=false},3200)}
+/* 手机：画跟着手指横向走，到第一幅/最后一幅之外被橡皮筋拉住；松手后按距离或速度决定换不换，画弹回原位 */
+const sxs=Phys.spring({value:0,response:.45,bounce:.25,onUpdate:v=>{st.style.transform='translateX('+v.toFixed(2)+'px)'}});
+const tr=Phys.tracker();let sw=null;
+st.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;sw={x:e.clientX};tr.reset(e.clientX,0)});
+addEventListener('pointermove',e=>{if(!sw)return;tr.add(e.clientX,0);const dx=e.clientX-sw.x;const atEnd=(dx<0&&cur===N-1)||(dx>0&&cur===0);
+  sxs.set(atEnd?Phys.rubber(dx,innerWidth*.5):dx*.55)});
+const swEnd=()=>{if(!sw)return;sw=null;const v=tr.velocity().x,dx=sxs.value;let n=cur;
+  if(dx<-50||v<-500)n=Math.min(N-1,cur+1);else if(dx>50||v>500)n=Math.max(cur<0?-1:0,cur-1);
+  if(n!==cur)pick(n,true);sxs.config(.5,.28).to(0,v*.3)};
+addEventListener('pointerup',swEnd);addEventListener('pointercancel',swEnd);
+/* 手指在目录上滑动：手指下的那一行被选中，每换一行轻震一下 */
+list.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){scrub=true;scrubbed=false}});
+addEventListener('pointermove',e=>{if(!scrub)return;const el=document.elementFromPoint(e.clientX,e.clientY),r=el&&el.closest('.list a');if(r&&+r.dataset.i!==cur){scrubbed=true;pick(+r.dataset.i,true)}});
+addEventListener('pointerup',()=>{scrub=false});
+/* 整页弹性：手指上下拉，标题和目录被橡皮筋拉开、松手弹回；滚轮拉够一格就换下一幅 */
+const copy=document.querySelector('.copy');let wAcc=0,wLock=0;
+Phys.elastic({axis:'y',scale:.4,skip:e=>e.type==='pointerdown'&&!!(e.target.closest&&e.target.closest('#stage,.list')),onOffset:v=>{copy.style.transform='translateY('+(v*.6).toFixed(2)+'px)';list.style.transform='translateY('+v.toFixed(2)+'px)'}});
+addEventListener('wheel',e=>{if(entering)return;wAcc+=e.deltaY;const now=performance.now();if(Math.abs(wAcc)>160&&now>wLock){const d=Math.sign(wAcc);wAcc=0;wLock=now+450;
+  const n=cur<0?(d>0?0:-1):Math.max(-1,Math.min(N-1,cur+d));if(n!==cur)pick(n,true)}},{passive:true});
+let mx=.5,my=.5,ml=0,mlT=0;
+addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=st.getBoundingClientRect();mx=(e.clientX-r.left)/r.width;my=(e.clientY-r.top)/r.height;mlT=(mx>0&&my<1)?1:0});
+document.addEventListener('mouseleave',()=>mlT=0);
+
+/* —— WebGL —— */
+const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false})||cv.getContext('webgl',{antialias:false});
+const fs=`precision highp float;
+uniform sampler2D A,B;uniform vec4 cA,cB;uniform vec2 R,M;uniform float P,T,D,ML,CS,AP,DR;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec2 uvOf(vec2 fc){return vec2(fc.x/R.x,1.-fc.y/R.y);}
+vec2 drift(vec2 uv){return (uv-.5)*(1.-.035*DR)+.5+vec2(.012*sin(T*.05),.009*cos(T*.043))*DR+(M-.5)*.014*ML;}
+vec3 smp(sampler2D t,vec4 c,vec2 uv){vec2 s=c.xy+(drift(uv)-.5)*c.zw;return texture2D(t,clamp(s,.001,.999)).rgb;}
+const vec3 PAPER=vec3(.945,.925,.886),INK=vec3(.09,.07,.05);
+void main(){vec2 fc=gl_FragCoord.xy;vec2 uv=uvOf(fc);
+ vec2 cell=floor(fc/CS),cc=(cell+.5)*CS,lc=(fc-cc)/CS;vec2 cuv=uvOf(cc);float n=h(cell);
+ float sw=D<.5?cuv.x:cuv.y;float o=.55*sw+.45*n;float lp=clamp((P-o*.6)/.4,0.,1.);
+ bool inB=length(lc)<lp*.75;bool useB=lp>.5;
+ vec3 a=mix(PAPER,smp(A,cA,uv),AP),b=smp(B,cB,uv);vec3 col=inB?b:a;
+ vec3 ac=mix(PAPER,smp(A,cA,cuv),AP),bc=smp(B,cB,cuv);vec3 colC=useB?bc:ac;
+ vec2 dm=(uv-M)*vec2(R.x/R.y,1.);float glow=exp(-dot(dm,dm)/.05);float lit=1.+ML*(.2*glow-.07);
+ col*=lit;colC*=lit;
+ float e=D<.5?uv.x:1.-uv.y;float Z=D<.5?.4:.36;float tz=clamp(e/Z,0.,1.)+(n-.5)*.16;
+ float lum=dot(colC,vec3(.299,.587,.114));float rad=sqrt(clamp(1.-lum,0.,1.))*.66*smoothstep(.0,.6,tz);
+ float aa=1.4/CS;float dotm=1.-smoothstep(rad-aa,rad+aa,length(lc));
+ vec3 ht=mix(PAPER,mix(colC*.75,INK,.45),dotm);
+ col=mix(ht,col,smoothstep(.3,1.05,tz));
+ col+=(h(fc+fract(T)*91.)-.5)*.03;
+ gl_FragColor=vec4(col,1.);}`;
+if(gl){
+ const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));return x};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ const U={};['A','B','cA','cB','R','M','P','T','D','ML','CS','AP','DR'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+ gl.uniform1i(U.A,0);gl.uniform1i(U.B,1);
+ /* 大图：先在后台解码，用到时才上传成纹理；只保留正在显示的两张，其余释放，手机显存吃得消。WebGL2 下生成 mipmap，缩小显示也锐利 */
+ const gl2=typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,imgs={},texs={};
+ function load(name){return imgs[name]||(imgs[name]=new Promise(res=>{const im=new Image();im.decoding='async';im.onload=()=>(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>res(im));im.src='img/'+name+'.jpg'}))}
+ function tex(name,im){if(texs[name])return texs[name];const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+   [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   if(gl2){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   return texs[name]={t,w:im.width,h:im.height}}
+ function prune(){const keep=new Set([A&&A.p.img,B&&B.p.img]);for(const k in texs)if(!keep.has(k)){gl.deleteTexture(texs[k].t);delete texs[k]}}
+ /* 铺满取景：按面板比例算出在图上看到的那块区域，再按 f 居中、不出界 */
+ function crop(p,ti){const pa=cv.width/cv.height,ia=ti.w/ti.h,zoom=innerWidth<=760?p.mm:p.m;let w=1,h=1;if(ia>pa)w=pa/ia;else h=ia/pa;w/=zoom;h/=zoom;
+   const f=innerWidth<=760&&p.fm?p.fm:p.f,cx=Math.min(1-w/2,Math.max(w/2,f[0])),cy=Math.min(1-h/2,Math.max(h/2,f[1]));return[cx,cy,w,h]}
+ let A=null,B=null,aPaper=true,prog=1;const t0=performance.now();let want=null;
+ show=p=>{want=p;load(p.img).then(im=>{if(want!==p)return;const ti=tex(p.img,im);aPaper=!B;A=B;B={p,ti};prog=reduce?1:0;prune()})};
+ /* 首屏先出，其余几张随后在后台下载解码 */
+ setTimeout(()=>ART.forEach(p=>load(p.img)),1200);
+ function size(){const d=Math.min(devicePixelRatio||1,2),r=st.getBoundingClientRect();const w=Math.round(r.width*d),h=Math.round(r.height*d);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;gl.viewport(0,0,w,h)}return d}
+ let last=performance.now();
+ function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.05,(now-last)/1000);last=now;const d=size();
+   if(!B)return;prog=Math.min(1,prog+dt/(aPaper?2.2:1.2));ml+=(mlT-ml)*.06;
+   const ease=prog<1?prog*prog*(3-2*prog):1,a=A||B;
+   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,a.ti.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,B.ti.t);
+   gl.uniform4fv(U.cA,crop(a.p,a.ti));gl.uniform4fv(U.cB,crop(B.p,B.ti));
+   gl.uniform2f(U.R,cv.width,cv.height);gl.uniform2f(U.M,mx,my);gl.uniform1f(U.P,ease);gl.uniform1f(U.T,reduce?0:(now-t0)/1000);
+   gl.uniform1f(U.D,innerWidth<=760?1:0);gl.uniform1f(U.ML,reduce?0:ml);gl.uniform1f(U.CS,Math.round((innerWidth<=760?6:7.5)*d));gl.uniform1f(U.AP,aPaper?0:1);gl.uniform1f(U.DR,reduce?0:1);
+   gl.drawArrays(gl.TRIANGLES,0,3)}
+ requestAnimationFrame(frame);
+}else{const fb=document.getElementById('fb');fb.style.display='block';show=p=>{fb.style.backgroundImage='url(img/'+p.img+'.jpg)';fb.style.backgroundPosition=(p.f[0]*100)+'% '+(p.f[1]*100)+'%'}}
+pick(still&&Q.has('pick')?+Q.get('pick'):-1);
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ready')));
+</script>
+</body>
+</html>

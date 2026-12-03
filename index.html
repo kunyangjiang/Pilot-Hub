@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pilot 宇宙草图</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500&display=swap">
+<style>
+/* 评审用的外壳：顶部一条切换栏，下面整屏放一张草图 */
+:root{--bg:#0E0E10;--fg:#EDEBE6;--mute:#8C8A85;--line:#26262A;--chip:#1C1C20;color-scheme:dark;--zh:"Noto Sans SC",system-ui,sans-serif}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--zh);display:flex;flex-direction:column;overflow:hidden}
+.bar{flex:0 0 auto;display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-block:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.bar h1{margin:0;font:500 13px/1 var(--zh);letter-spacing:.12em;color:var(--mute);white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:0 0 auto;text-decoration:none;color:var(--mute);font:500 13px/1 var(--zh);padding:9px 13px;border-radius:999px;border:1px solid transparent;transition:color .2s,background .2s}
+.tabs a:hover{color:var(--fg)}
+.tabs a[aria-current="page"]{color:var(--bg);background:var(--fg)}
+.tabs a:focus-visible{outline:none;border-color:var(--fg)}
+.tabs a small{font-size:11px;opacity:.6;margin-right:6px;font-variant-numeric:tabular-nums}
+.note{margin-left:auto;font:400 12px/1 var(--zh);color:var(--mute);white-space:nowrap}
+iframe{flex:1 1 auto;width:100%;border:0;display:block;background:#000}
+@media (max-width:760px){.bar h1,.note{display:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Pilot 宇宙 · 草图</h1>
+  <nav class="tabs" id="tabs" aria-label="方案">
+    <a href="#light"><small>1</small>光窗</a>
+    <a href="#op"><small>2</small>欧普</a>
+    <a href="#instrument"><small>3</small>仪器</a>
+    <a href="#paintings"><small>4</small>大画</a>
+    <a href="#altar"><small>5</small>祭坛画</a>
+  </nav>
+  <span class="note" id="note"></span>
+</header>
+<iframe id="f" title="草图"></iframe>
+<script>
+const MAP={light:['s1.html','悬停名字换光；点击进入'],op:['s3.html','鼠标是透镜；点击进入'],
+  instrument:['s4.html','拖动底部频率尺调台'],paintings:['s5.html','拖动或滚轮横向走；点击进入'],altar:['s6.html','悬停名字换画；手机在画上左右滑']};
+function show(){let k=location.hash.slice(1);if(!MAP[k])k='light';const f=document.getElementById('f'),src=MAP[k][0];
+  if(f.getAttribute('src')!==src)f.setAttribute('src',src);document.getElementById('note').textContent=MAP[k][1];
+  document.querySelectorAll('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+k)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+addEventListener('hashchange',show);show();
+</script>
+</body>
+</html>
