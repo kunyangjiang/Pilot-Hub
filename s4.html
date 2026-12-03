@@ -164,19 +164,24 @@ function layout(){const kd=cap.offsetWidth,rw=ring.getBoundingClientRect().width
   const Rl=rk+28;LB.forEach((b,i)=>{const a=ang(P[i][2])*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
     b.style.transform='translate('+(s*Rl).toFixed(1)+'px,'+(-c*Rl).toFixed(1)+'px) translate('+(-50+50*s).toFixed(1)+'%,'+(-50-50*c).toFixed(1)+'%)'})}
 layout();addEventListener('resize',layout);document.fonts&&document.fonts.ready.then(layout);
-/* 拧旋钮：按住后绕中心转，转多少度指针走多少；靠近频道时有一点“咔哒”的吸力；松手按角速度继续转再吸附 */
+/* 拧旋钮：有分量的旋钮——手转 1 度，旋钮只走约半度；靠近圆心的抖动不算数；每个频道是一道卡位，要多拧一点才出得去；松手只带很少的惯性 */
+const GEAR=.5,DZ=1.6,HOLD=.12;
+function detent(raw){let i=0,bd=1e9;P.forEach((p,j)=>{const d=Math.abs(p[2]-raw);if(d<bd){bd=d;i=j}});
+  const s0=P[i][2],d=raw-s0,a=Math.abs(d),sg=Math.sign(d);if(a<DZ)return s0+d*HOLD;
+  const nb=P[i+sg]?Math.abs(P[i+sg][2]-s0)/2:a+DZ+10,k=(nb-DZ*HOLD)/(nb-DZ);return s0+sg*(DZ*HOLD+(a-DZ)*k)}
 const ktr=Phys.tracker();let kg=null;
 const kpress=Phys.spring({value:0,response:.3,bounce:0,onUpdate:v=>{cap.style.scale=(1-v*.035).toFixed(4)}});
 const cang=e=>{const r=cap.getBoundingClientRect();return Math.atan2(e.clientX-(r.left+r.width/2),-(e.clientY-(r.top+r.height/2)))*180/Math.PI};
-cap.addEventListener('pointerdown',e=>{kg={a:cang(e),acc:0,f0:fs.value,moved:false};ktr.reset(0,0);cap.setPointerCapture(e.pointerId);kpress.config(.16,0).to(1)});
-cap.addEventListener('pointermove',e=>{if(!kg)return;const a=cang(e);let da=a-kg.a;if(da>180)da-=360;if(da<-180)da+=360;kg.a=a;kg.acc+=da;if(Math.abs(kg.acc)>4&&!kg.moved){kg.moved=true;kg.f0=fs.value;kg.acc=0}if(!kg.moved)return;ktr.add(kg.acc,0);
-  let raw=kg.f0+kg.acc/SW*(F1-F0),b=0,bd=1e9;P.forEach((p,i)=>{const d=Math.abs(p[2]-raw);if(d<bd){bd=d;b=i}});if(bd<1.4)raw+=(P[b][2]-raw)*.45;fs.set(band(raw));tickCheck()});
+cap.addEventListener('pointerdown',e=>{kg={a:cang(e),acc:0,f0:fs.value,moved:false,raw:fs.value};ktr.reset(0,0);cap.setPointerCapture(e.pointerId);kpress.config(.16,0).to(1)});
+cap.addEventListener('pointermove',e=>{if(!kg)return;const a=cang(e);let da=a-kg.a;if(da>180)da-=360;if(da<-180)da+=360;const r=cap.getBoundingClientRect(),R=r.width/2,dist=Math.hypot(e.clientX-(r.left+R),e.clientY-(r.top+R)),w=Math.min(1,Math.max(0,(dist-R*.2)/(R*.45)));
+  kg.a=a;kg.acc+=da*w;if(Math.abs(kg.acc)>6&&!kg.moved){kg.moved=true;kg.f0=fs.value;kg.acc=0}if(!kg.moved)return;ktr.add(kg.acc,0);
+  kg.raw=kg.f0+kg.acc*GEAR/SW*(F1-F0);fs.set(band(detent(kg.raw)));tickCheck()});
 const krel=()=>{if(!kg)return;const g=kg;kg=null;kpress.config(.5,.45).to(0);
   if(!g.moved){const[k]=station();if(Math.abs(fs.target-P[k][2])<.01&&!$('go').disabled)enter();else tune(k);return}
-  settle(ktr.velocity().x/SW*(F1-F0)*.35)};
+  settle(Math.max(-12,Math.min(12,ktr.velocity().x*GEAR/SW*(F1-F0)*.12)))};
 cap.addEventListener('pointerup',krel);cap.addEventListener('pointercancel',krel);
 cap.addEventListener('keydown',e=>{const[k]=station();if(e.key==='ArrowRight'||e.key==='ArrowUp'){tune(Math.min(N-1,k+1));e.preventDefault()}if(e.key==='ArrowLeft'||e.key==='ArrowDown'){tune(Math.max(0,k-1));e.preventDefault()}if(e.key==='Enter'&&!$('go').disabled)enter()});
-let kwI=0,kwR=null;knob.addEventListener('wheel',e=>{e.preventDefault();if(kwR===null)kwR=fs.value;kwR+=(e.deltaY+e.deltaX)*.02;fs.set(band(kwR));tickCheck();clearTimeout(kwI);kwI=setTimeout(()=>{kwR=null;settle(0)},140)},{passive:false});
+let kwI=0,kwR=null;knob.addEventListener('wheel',e=>{e.preventDefault();if(kwR===null)kwR=fs.value;kwR+=(e.deltaY+e.deltaX)*(e.deltaMode===1?16:1)*.008;fs.set(band(detent(kwR)));tickCheck();clearTimeout(kwI);kwI=setTimeout(()=>{kwR=null;settle(0)},140)},{passive:false});
 /* 每帧：旋钮角度跟着频率走；锁定的频道名点亮 */
 let lastOn=-2;function keysOn(k,lock){rot.setAttribute('transform','rotate('+ang(f).toFixed(2)+')');cap.setAttribute('aria-valuenow',k);cap.setAttribute('aria-valuetext',P[k][0]);
   const on=lock?k:-1;if(on===lastOn)return;lastOn=on;LB.forEach((b,i)=>b.classList.toggle('on',i===on))}
